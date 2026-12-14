@@ -1,0 +1,7 @@
+﻿日期,实验名,数据集,种子,ATE_m,RPE_m,地图误差_m,耗时_s,备注
+2026-12-11,odometry,loop_seed0_ideal,0,2.85469,0.0209395,nan,1.76203,python -m track_visual.run_experiments; BA=0; loop=0; 45 px association gate; 0.5 s BA keyframe interval; 15 keyframes per window
+2026-12-11,local_ba,loop_seed0_ideal,0,1.8783,0.0165299,nan,3.58853,python -m track_visual.run_experiments; BA=1; loop=0; 45 px association gate; 0.5 s BA keyframe interval; 15 keyframes per window
+2026-12-11,ba_loop,loop_seed0_ideal,0,0.533292,0.0170469,nan,4.48457,python -m track_visual.run_experiments; BA=1; loop=1; 45 px association gate; 0.5 s BA keyframe interval; 15 keyframes per window
+2026-12-11,odometry,loop_seed0,0,5.06808,0.227625,nan,1.73691,python -m track_visual.run_experiments; BA=0; loop=0; 45 px association gate; 0.5 s BA keyframe interval; 15 keyframes per window
+2026-12-11,local_ba,loop_seed0,0,2.28012,0.174538,nan,3.53173,python -m track_visual.run_experiments; BA=1; loop=0; 45 px association gate; 0.5 s BA keyframe interval; 15 keyframes per window
+2026-12-11,ba_loop,loop_seed0,0,1.73122,0.173194,nan,4.35185,python -m track_visual.run_experiments; BA=1; loop=1; 45 px association gate; 0.5 s BA keyframe interval; 15 keyframes per window
