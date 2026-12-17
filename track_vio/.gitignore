@@ -1,0 +1,5 @@
+# 本地复跑产物及精简前的归档
+/_archive/
+/_runs/
+/figures/
+/est_*.tum
