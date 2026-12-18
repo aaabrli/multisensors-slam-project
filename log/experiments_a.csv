@@ -1,0 +1,4 @@
+﻿日期,实验名,数据集,种子,ATE_m,RPE_m,地图误差_m,耗时_s,备注
+2026-12-19,E1-odom,loop_seed0,0,0.766167,0.0166112,nan,0.0653723,mode=odom; method=jcbb; sensors=wheel; landmarks=0; match=0; promoted=0; init_sigma_xy=0.02
+2026-12-19,E1-ekf-nn,loop_seed0,0,0.0542693,0.0155744,0.0214114,33.1046,mode=ekf; method=nn; sensors=wheel+lidar; landmarks=40; match=24; promoted=40; init_sigma_xy=0.02
+2026-12-19,E2-ekf-jcbb,loop_seed0,0,0.0542693,0.0155744,0.0214114,735.977,mode=ekf; method=jcbb; sensors=wheel+lidar; landmarks=40; match=24; promoted=40; init_sigma_xy=0.02

@@ -1,0 +1,9 @@
+﻿日期,实验名,数据集,种子,ATE_m,RPE_m,地图误差_m,耗时_s,备注
+2026-12-19,E1-odom,loop_seed0,0,0.766167,0.0166112,nan,0.0719115,mode=odom; method=jcbb; sensors=wheel+lidar; landmarks=0; match=0; promoted=0; init_sigma_xy=0.02
+2026-12-19,E1-ekf-nn,loop_seed0,0,0.0542693,0.0155744,0.0214114,40.8444,mode=ekf; method=nn; sensors=wheel+lidar; landmarks=40; match=24; promoted=40; init_sigma_xy=0.02
+2026-12-19,E2-ekf-jcbb,loop_seed0,0,0.0542693,0.0155744,0.0214114,157.237,mode=ekf; method=jcbb; sensors=wheel+lidar; landmarks=40; match=24; promoted=40; init_sigma_xy=0.02
+2026-12-19,E1-graph-jcbb,loop_seed0,0,0.060769,0.0347926,0.0214114,226.234,mode=graph; method=jcbb; sensors=wheel+lidar; landmarks=40; match=24; promoted=40; loops=60; pg_chi2=13052.0->313.1; init_sigma_xy=0.02
+2026-12-19,E1-odom-ideal,loop_seed0_ideal,0,0.053385,0.00420137,nan,0.0962622,mode=odom; method=nn; sensors=wheel+lidar; landmarks=0; match=0; promoted=0; init_sigma_xy=0.02
+2026-12-19,E1-ekf-ideal,loop_seed0_ideal,0,0.053385,0.00420137,4.10076e-12,31.334,mode=ekf; method=nn; sensors=wheel+lidar; landmarks=24; match=24; promoted=24; init_sigma_xy=0.02
+2026-12-19,E6-ekf-cam,loop_seed0,0,0.652212,0.0205463,0.355273,684.632,mode=ekf; method=jcbb; sensors=wheel+lidar+cam_px; landmarks=205; match=24; promoted=205; init_sigma_xy=0.02
+2026-12-19,E1-graph-odom,loop_seed0,0,0.155046,0.021688,0.0214114,280.603,mode=graph; method=jcbb; sensors=wheel+lidar; landmarks=40; match=24; promoted=40; pg_base=odom; loops=60; pg_loops_kept=56; pg_chi2=363644.3->378.0; init_sigma_xy=0.02

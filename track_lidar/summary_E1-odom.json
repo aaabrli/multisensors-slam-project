@@ -1,0 +1,18 @@
+{
+  "mode": "odom",
+  "method": "jcbb",
+  "sensors": [
+    "wheel_odom",
+    "lidar_rb"
+  ],
+  "ate": 0.7648569262018856,
+  "rpe": 0.0159993545718824,
+  "map_error": NaN,
+  "matched_landmarks": 0,
+  "precision": NaN,
+  "recall": NaN,
+  "elapsed_s": 0.04434340001898818,
+  "out": "track_lidar\\est_E1-odom.tum",
+  "stats": {},
+  "pose_graph": {}
+}

@@ -20,6 +20,18 @@
 
 细则：[docs/00](docs/00_SLAM大作业_总体方案与分工.md) · [docs/03 任务书](docs/03_SLAM大作业_任务书.md)
 
+## 结果（`data/loop_seed0`，种子 0，平台 `evaluate`）
+
+| 方向 | 方法 | ATE [m] | RPE [m] | 章节 |
+|---|---|---|---|---|
+| A | 轮速 + 2D 激光 EKF-SLAM | 0.022446 | 0.014975 | [ch5](report/ch5_a_lidar.md) |
+| B | 单目 + 局部 BA + 位姿图回环 | 1.731220 | 0.173194 | [ch6](report/ch6_b_visual.md) |
+| C | 相机 + IMU 紧耦合（自主回环） | 0.166965 | 0.009616 | [ch7](report/ch7_c_vio.md) |
+
+三人同一套数据、同一个评估函数的总表与消融、独立交叉复核、已知偏差见
+[ch8 统一评估](report/ch8_evaluation.md)。原始数字：各线 `track_*/experiments.csv`，
+汇总 `log/experiments.csv`。
+
 ## 快速开始
 
 需要 **Python 3.11**。在仓库根目录：
@@ -30,6 +42,9 @@ cd platform
 py -3 -m unittest test_platform
 ```
 
+（只装 `numpy`、`matplotlib` 即可跑三条线；`scipy` 只有 C 的
+`track_vio/experiments/check_ba_scipy.py` 需要，没装时那条对照跑不了。）
+
 测试通过后，看路标与真值轨迹：
 
 ```text
@@ -38,7 +53,27 @@ py -3 app_gui.py
 py -3 app_gui.py --data data/loop_seed0
 ```
 
+跑三个方向的完整流程（在仓库根目录，先 `export OPENBLAS_NUM_THREADS=1`）：
+
+```text
+bash track_lidar/experiments/rerun_a_all.sh      # A：八条实验（约 15 min）
+py -3 -B -m track_lidar.run_slam --mode ekf --method nn --name E1-ekf-nn
+py -3 -B -m track_visual.run_experiments         # B
+py -3 -B -m track_vio.run_experiments --no-log   # C
+py -3 -B track_lidar/experiments/collect_table.py    # → log/experiments.csv
+py -3 -B -m track_lidar.experiments.make_figures     # → report/figures/a_*.png
+py -3 -B tools/verify/check_a_metrics.py         # 独立复核
+py -3 -B tools/verify/check_b_ekf_step.py
+py -3 -B tools/verify/check_a_preintegration.py
+```
+
+`track_visual/` 与 `track_vio/` 各自的运行说明见它们的 README。
+
 写估计器时，先读 [docs/接口文档.md](docs/接口文档.md) 第 0 节（导入路径、读哪些 `sensor_id`、如何写 TUM / 评估）。骨架示例也在那里。
+
+**轨迹导出口径**：B、C 的 `est.tum` 是固定 10 Hz（1857 行），A 的导出时刻是每个改变状态的
+传感器事件时刻（轮速 10 Hz 与激光 5 Hz 的并集，1856 行）。三条线都与 100 Hz 连续真值比较，
+都带 ≤0.05 s 的保持滞后（A 更小）；比较前先对齐这一点。
 
 无噪声对照（运动学核对）：`data/loop_seed0_ideal`。  
 只有平台规格变更时才重生成共用数据：
@@ -56,6 +91,10 @@ py -3 scripts/regenerate_shared_data.py
 | [docs/03_SLAM大作业_任务书.md](docs/03_SLAM大作业_任务书.md) | 每人主线 / 扩展 / 实验谁主导 |
 | [docs/07_公开数据集选型与计划调整.md](docs/07_公开数据集选型与计划调整.md) | 仿真 + KITTI `00` |
 | [docs/02_SLAM大作业_接口与验收契约.md](docs/02_SLAM大作业_接口与验收契约.md) | 估计器侧协议草案 |
+| [report/ch5_a_lidar.md](report/ch5_a_lidar.md) | A：方法、E1/E2/E3/E6、失败案例 |
+| [report/ch6_b_visual.md](report/ch6_b_visual.md) | B：视觉前端、BA、回环 |
+| [report/ch7_c_vio.md](report/ch7_c_vio.md) | C：预积分、紧耦合、回环策略 |
+| [report/ch8_evaluation.md](report/ch8_evaluation.md) | 统一评估、三人总表、交叉复核 |
 | [data/README.md](data/README.md) | 共用数据目录说明 |
 
 ## 目录
@@ -73,9 +112,12 @@ SLAM_Project/
     loop_seed0_ideal/  无噪声对照
     kitti_00/          公开对照说明（原始包本机下载）
   scripts/             重生成仿真 / KITTI 真值转 TUM
-  track_lidar/         A（自行建立）
-  track_visual/        B（自行建立）
-  track_vio/           C（自行建立）
+  track_lidar/         A：EKF-SLAM、JCBB、位姿图回环、实验脚本
+  track_visual/        B：视觉前端、局部 BA、位姿图回环
+  track_vio/           C：预积分、紧耦合 VIO、回环策略
+  report/              三人章节（ch5–ch8）与 figures/
+  log/                 三人汇总 experiments.csv
+  tools/verify/        独立交叉复核脚本
 ```
 
 ## 数据集

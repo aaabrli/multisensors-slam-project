@@ -1,0 +1,37 @@
+{
+  "mode": "ekf",
+  "method": "nn",
+  "sensors": [
+    "wheel_odom",
+    "lidar_rb"
+  ],
+  "ate": 2.970839430786618e-12,
+  "rpe": 4.203776495357829e-13,
+  "map_error": 4.100755810426981e-12,
+  "matched_landmarks": 24,
+  "precision": 1.0,
+  "recall": 0.7755758589628104,
+  "elapsed_s": 30.865052399982233,
+  "out": "track_lidar\\est_E1-ekf-ideal.tum",
+  "stats": {
+    "matched": 18033,
+    "pending": 0,
+    "promoted": 24,
+    "new": 24,
+    "rejected": 0,
+    "fallback": 0,
+    "skipped": 0,
+    "update_skipped": 0,
+    "reconditioned": 221,
+    "landmarks": 24,
+    "keyframes": 372,
+    "nis": {
+      "n": 18033,
+      "mean": 4.449881245068503e-22,
+      "median": 2.951569354327584e-24,
+      "in_95": 1.0,
+      "in_99": 1.0
+    }
+  },
+  "pose_graph": {}
+}

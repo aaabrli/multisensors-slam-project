@@ -11,3 +11,6 @@ docs/06_SLAM大作业_出彩点清单.md
 data/kitti_00/**
 !data/kitti_00/README.md
 !data/kitti_00/gt.tum
+
+# A 线逐实验轨迹体积大（约 3.4 MB/条）；主线为 est.tum，其余用 rerun_a_all.sh 复现
+track_lidar/est_*.tum
