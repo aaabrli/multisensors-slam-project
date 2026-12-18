@@ -100,14 +100,15 @@ C 的对照说明两件事：不加惯性时（视觉 BA 2.28 m）与纯 IMU（2
 
 ## 8.4 独立交叉复核
 
-四项复核都写成脚本，放在 `tools/verify/`，都不依赖被复核的那份实现：
+四项复核都写成了可独立运行的脚本（A 的三项在 `tools/verify/`，C 提供的那项在
+`track_vio/experiments/`），都不依赖被复核的那份实现：
 
 | 脚本 | 复核对象 | 结果 |
 |---|---|---|
 | `check_a_metrics.py` | 平台 `evaluate_poses`（独立 NumPy 重算 ATE/RPE） | 差 ATE 1.249e-16、RPE 8.327e-17 |
 | `check_b_ekf_step.py` | EKF 单步（观测雅可比、信息形式后验、蒙特卡洛、跨 ±π） | 见下 |
 | `check_a_preintegration.py` | C 的预积分（常值角速度解析解） | 解析差 2.281e-13，100 Hz 误差 1.275e-06，二阶收敛 |
-| `check_ba_scipy.py`（C 提供） | 局部 BA 与 SciPy 最小二乘对照 | **未跑**：本机没有 SciPy（`import scipy` 失败），需要装 SciPy 后复跑 |
+| `track_vio/experiments/check_ba_scipy.py`（C 提供） | 局部 BA 与 SciPy 最小二乘对照 | **未跑**：本机没有 SciPy（`import scipy` 失败），需要装 SciPy 后复跑 |
 
 `check_b_ekf_step.py` 的三条独立路径：观测函数与雅可比对平台的 `range_bearing` 做数值
 微分（与解析雅可比差 6.306e-10）；后验改用信息形式 `(P⁻¹ + Hᵀ R⁻¹ H)⁻¹` 与
