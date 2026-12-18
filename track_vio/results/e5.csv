@@ -1,0 +1,7 @@
+﻿name,imu_hz,mode,injected_bg,injected_bax,injected_bay,estimated_bg,estimated_bax,estimated_bay,ate,rpe,converged,local_ate,local_rpe,loop_mode,loop_edges,graph_converged
+frequency_100hz,100,known,0,0,0,0,0,0,0.166965302,0.00961592082,61,0.257534682,0.0114530672,redetect,5,1
+frequency_50hz,50,known,0,0,0,0,0,0,0.209256214,0.0122302752,61,0.293046081,0.0129113617,redetect,6,1
+frequency_20hz,20,known,0,0,0,0,0,0,0.292712621,0.020329875,61,0.531144072,0.0222142327,redetect,5,1
+bias_zero,100,zero,0.01,0.05,-0.03,0,0,0,18.6523692,0.471302134,61,18.6523692,0.471302134,redetect,0,
+bias_known,100,known,0.01,0.05,-0.03,0.01,0.05,-0.03,0.176260141,0.00959643198,61,0.257534682,0.0114530672,redetect,6,1
+bias_estimate,100,estimate,0.01,0.05,-0.03,0.00992638613,0.0516628289,-0.0289373071,0.244393868,0.0175046803,61,0.565961999,0.0180429859,redetect,7,1
