@@ -22,7 +22,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(PROJECT / "platform"))
 
-from slam_platform import append_experiment, evaluate_poses, load_sequence  # noqa: E402
+from slam_platform import append_experiment, evaluate_poses, load_sequence, write_tum  # noqa: E402
 from track_visual.run_slam import run_slam as run_visual  # noqa: E402
 from track_vio.tight_coupled import run_tight_vio  # noqa: E402
 
@@ -36,6 +36,8 @@ def parse_args(argv=None):
     parser.add_argument("--prefix", default="E8", help="实验名前缀")
     parser.add_argument("--lines", default="a,b,c", help="跑哪几条线")
     parser.add_argument("--no-log", action="store_true", help="不追加实验表")
+    parser.add_argument("--tum-dir", type=Path, default=PROJECT / "scripts" / "semi_sim_runs",
+                        help="B、C 估计轨迹写出的目录")
     return parser.parse_args(argv)
 
 
@@ -65,6 +67,7 @@ def main(argv=None):
     print(f"序列 {data}（{NOTE}）", flush=True)
     sequence = load_sequence(data)
     dataset = data.name
+    Path(args.tum_dir).mkdir(parents=True, exist_ok=True)
 
     if "a" in lines:
         run_a(data, csv_path, f"{args.prefix}-a-ekf-nn", not args.no_log)
@@ -77,6 +80,7 @@ def main(argv=None):
                                              np.asarray(result.poses),
                                              sequence.gt_times, sequence.gt_poses)
         report("B 单目+局部 BA+回环", ate, rpe, map_error, elapsed)
+        write_tum(Path(args.tum_dir) / "est_b.tum", result.times, result.poses)
         if not args.no_log:
             append_experiment(csv_path, name=f"{args.prefix}-b-visual-ba-loop", seed=0, ate=ate,
                               rpe=rpe, elapsed_s=elapsed, map_error=map_error, dataset=dataset,
@@ -90,6 +94,7 @@ def main(argv=None):
                                              np.asarray(result.poses),
                                              sequence.gt_times, sequence.gt_poses)
         report("C 相机+IMU 紧耦合 VIO", ate, rpe, map_error, elapsed)
+        write_tum(Path(args.tum_dir) / "est_c.tum", result.times, result.poses)
         if not args.no_log:
             append_experiment(csv_path, name=f"{args.prefix}-c-tight-vio", seed=0, ate=ate,
                               rpe=rpe, elapsed_s=elapsed, map_error=map_error, dataset=dataset,
