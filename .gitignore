@@ -41,3 +41,6 @@ report/slides/*.synctex.gz
 # 重新生成：py -3 -B -m track_fusion.experiments.combinations --seeds 0,1,2
 data/loop_seed1/
 data/loop_seed2/
+
+# 汇报版幻灯片的逐页检查图（本地）
+report/slides/_pages/

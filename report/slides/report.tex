@@ -1,0 +1,465 @@
+% !TeX program = xelatex
+% 编译：latexmk -xelatex report.tex   或   xelatex report.tex（跑两遍）
+%
+% 汇报版幻灯片：按「共用仿真平台 → 四条线怎么做 → 仿真上的表现 → 数据集上的表现 → 结论」组织。
+% 细节与消融在 slides.tex（26 页）里，本文件只讲这条主线。
+\documentclass[aspectratio=169,11pt,fontset=windows]{ctexbeamer}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\graphicspath{{../figures/}}
+
+% ---------- 配色与外观（与 slides.tex 保持一致） ----------
+\definecolor{deepblue}{HTML}{12456B}
+\definecolor{midblue}{HTML}{2E75B6}
+\definecolor{accentred}{HTML}{C0504D}
+\definecolor{lightgray}{HTML}{F2F2F2}
+\definecolor{deepgreen}{HTML}{2E7D5B}
+
+\setbeamercolor{structure}{fg=midblue}
+\setbeamercolor{frametitle}{bg=deepblue,fg=white}
+\setbeamercolor{title}{fg=deepblue}
+\setbeamercolor{subtitle}{fg=midblue}
+\setbeamercolor{itemize item}{fg=midblue}
+\setbeamercolor{itemize subitem}{fg=midblue}
+\setbeamercolor{block title}{bg=midblue,fg=white}
+\setbeamercolor{block body}{bg=lightgray}
+\setbeamercolor{alerted text}{fg=accentred}
+
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\large}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{\textendash}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.6ex,dp=1.1ex,leftskip=.35cm]{frametitle}%
+    \insertframetitle%
+  \end{beamercolorbox}}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\red}[1]{\textcolor{accentred}{#1}}
+\newcommand{\green}[1]{\textcolor{deepgreen}{#1}}
+\newcommand{\fitw}[1]{%
+  \setbox0=\hbox{#1}%
+  \ifdim\wd0>\textwidth\resizebox{\textwidth}{!}{\usebox0}\else\usebox0\fi}
+
+% ---------- 标题信息 ----------
+\title{多传感器 SLAM：共用仿真平台、四条路线与两种数据上的表现}
+\subtitle{轮速 + 二维激光 \quad/\quad 单目视觉 \quad/\quad 相机 + IMU \quad/\quad 四传感器融合}
+\author{A 线、B 线、C 线三人小组}
+\date{2026 年 12 月 19 日}
+
+\begin{document}
+
+% ================= 封面 =================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ================= 提纲 =================
+\begin{frame}{汇报提纲}
+  \tableofcontents
+\end{frame}
+
+% ===============================================================
+\section{共用仿真平台}
+
+\begin{frame}{平台：一个平面世界 + 四个传感器的量测模型}
+  \begin{itemize}\small
+    \item 世界是 50 m $\times$ 50 m 的圆角矩形，车绕两圈；直道 20 s、转弯 3.2 s，
+      速度 1 m/s，转弯角速度 0.49 rad/s。24 个路标固定摆在内侧与四角，高度 1.2 m。
+    \item 仿真时钟是 100 Hz 细网格，四个传感器的周期都是它的整数倍，
+      所以每段采样都落在同一段匀速或匀角速度运动里。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{center}\small
+    \begin{tabular}{llll}
+      \toprule
+      传感器 & 频率 & 量测 & 噪声（每次采样） \\
+      \midrule
+      轮速里程计 & 10 Hz & 区间位移 $\Delta s$、航向增量 $\Delta\theta$ & 0.005 m、0.002 rad \\
+      二维激光 & 5 Hz & 距离与方位 & 0.05 m、0.01 rad；杂波 $p=0.2$ \\
+      相机 & 10 Hz & 640$\times$480 像素，焦距 300 & 1 px \\
+      IMU & 100 Hz & 机体系比力与陀螺 & 0.05 m/s$^2$、0.005 rad/s \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\scriptsize
+    \item 激光与相机看的是同一批路标：同一帧里既有距离--方位又有像素，这是能做融合的前提。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{三人共用什么：一份数据、一个评估函数、一张表}
+  \begin{block}{共用的四样东西}
+    \begin{itemize}\small
+      \item \textbf{同一份主数据}：\code{data/loop\_seed0}（含噪声、种子 0），另有
+        \code{data/loop\_seed0\_ideal} 做无噪声的几何核对；三人比误差读同一份，不各自再生成。
+      \item \textbf{同一个评估函数}：\code{slam\_platform.evaluate} 与 \code{evaluate\_poses}——
+        世界系直接比较、不做轨迹对齐；ATE 是位置差 RMS，RPE 是 1 s 间隔的机体位移差 RMS。
+      \item \textbf{同一张总表}：\code{log/experiments.csv}，每条线用 \code{append\_experiment}
+        追加自己那一行（表头 日期/实验名/数据集/种子/ATE/RPE/地图误差/耗时/备注）。
+      \item \textbf{同一套契约}：\code{docs/02} 规定各线只动自己的目录，平台的
+        \code{load\_sequence} 与评估语义不许改。
+    \end{itemize}
+  \end{block}
+  \vspace{1mm}
+  \begin{itemize}\scriptsize
+    \item 于是三条线之间只有一条代码耦合：C 复用 B 的视觉前端与后端
+      （\code{track\_vio/dense\_vio.py} 里 import \code{track\_visual} 的四个模块）。
+  \end{itemize}
+\end{frame}
+
+% ===============================================================
+\section{四条线怎么做}
+
+\begin{frame}{四条线一览}
+  \begin{center}\small
+    \begin{tabular}{llll}
+      \toprule
+      线 & 目录 & 传感器 & 方法 \\
+      \midrule
+      A & \code{track\_lidar/} & 轮速 + 二维激光 & EKF-SLAM，JCBB，位姿图回环 \\
+      B & \code{track\_visual/} & 单目相机 & 前端 + 三角化 + 局部 BA，位姿图回环 \\
+      C & \code{track\_vio/} & 相机 + IMU & 视觉 BA + 二维预积分，自主回环 \\
+      融合 & \code{track\_fusion/} & 四者都可开关 & 一个二维 EKF，预测与更新可开关 \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item A 是唯一直接用激光量测的线；B、C 共用一套视觉前端；
+      融合线把四者放进同一个滤波器，回答「每加一个传感器值多少」。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A 线：轮速 + 二维激光的 EKF-SLAM}
+  \begin{itemize}\small
+    \item 状态是车体位姿加 24 个路标；轮速增量做预测，激光的距离--方位做更新。
+    \item 数据关联用最近邻门限，另做了联合相容（JCBB）对照——把互为几何自洽的配对整体确认。
+    \item 回环在位姿图上重新分配漂移：EKF 基座与纯里程计基座各有。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{center}\small
+    \begin{tabular}{lr}
+      \toprule
+      A 线消融 & ATE [m] \\
+      \midrule
+      纯轮速积分 & 0.7649 \\
+      \textbf{EKF-SLAM（NN 关联）} & \textbf{0.0224} \\
+      联合相容关联（JCBB） & 0.0525 \\
+      EKF 基座 + 位姿图回环 & 0.0314 \\
+      纯里程计基座 + 位姿图回环 & 0.2897 \\
+      轮速 + 激光 + 相机伪测量 & \red{0.4745} \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace{0.5mm}
+  \begin{itemize}\scriptsize
+    \item 最后一行是失败案例：把相机像素反投影到高度平面当伪测量，掠射角上把 1 px 噪声放大，
+      路标从 24 个涨到 115 个，反而把 ATE 拉坏一个量级。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{B 线：单目视觉 SLAM}
+  \begin{itemize}\small
+    \item 前端从观测里跟踪像素、建立跨帧轨迹；用已知路标高度把像素射线变成米制平面点，
+      两射线取最近点做三角化，视差不足时退回高度平面估计。
+    \item 后端是 GN/LM 最小二乘：每 0.5 s 取关键帧、15 帧滑窗、首帧固定的局部 BA，
+      再加一层位姿图回环（至少 4 对双向一致对应才接受）。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \begin{center}\small
+        \begin{tabular}{lr}
+          \toprule
+          B 线消融 & ATE [m] \\
+          \midrule
+          视觉里程计 & 5.0681 \\
+          局部 BA & 2.2801 \\
+          \textbf{局部 BA + 回环} & \textbf{1.7312} \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\linewidth]{b_visual_trajectories.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{C 线：相机 + IMU 紧耦合}
+  \begin{itemize}\small
+    \item 状态是平面位姿、速度与 IMU 零偏；100 Hz IMU 预积分、帧间惯性传播，
+      与视觉 BA 一起做滑动窗口优化，另有自主检测的回环。
+    \item 同一序列上做纯视觉、纯惯性、VIO 的对照，回答「惯性到底补了什么」。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \begin{center}\small
+        \begin{tabular}{lr}
+          \toprule
+          C 线对照 & ATE [m] \\
+          \midrule
+          纯视觉（无 IMU） & 5.0681 \\
+          纯 IMU 积分 & 2.9153 \\
+          VIO（无回环） & 0.2575 \\
+          \textbf{VIO + 自主回环} & \textbf{0.1670} \\
+          固定回环（对照） & 0.5746 \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\linewidth]{c_e4_trajectories.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{融合线：把四种传感器放进同一个 EKF}
+  \begin{itemize}\small
+    \item 状态是 \code{[px, py, vx, vy, theta]} 加每个路标 2 维；预测在轮速（单轮模型的精确弧）
+      与 IMU（二维预积分）之间切换，更新在激光距离--方位与相机像素之间切换。
+    \item IMU 开着时轮速降为「纵向速度」观测：陀螺已经定了航向，再让轮速定航向会重复计入。
+    \item 相机观测模型直接用平台的 \code{project\_pixel}，雅可比用中心差分并与有限差分
+      逐元素对账，配套 17 项单元测试。
+    \item 路标 id 直接用仿真事件携带的真值 id，不做数据关联——关联的难点由 A 线的 JCBB 专门考察，
+      所以这一线的数字只回答「传感器组合的边际增益」。
+  \end{itemize}
+\end{frame}
+
+% ===============================================================
+\section{在仿真平台上的表现}
+
+\begin{frame}{主结果：四人同一套数据、同一个评估函数}
+  \begin{center}\small
+    \begin{tabular}{llrrr}
+      \toprule
+      线 & 方法 & ATE [m] & RPE [m] & 地图误差 [m] \\
+      \midrule
+      A & 轮速 + 激光 EKF-SLAM（NN） & \textbf{0.0224} & 0.0150 & 0.0214 \\
+      B & 单目 + 局部 BA + 位姿图回环 & 1.7312 & 0.1732 & --- \\
+      C & 相机 + IMU 紧耦合（自主回环） & 0.1670 & 0.0096 & --- \\
+      融合 & 最好的组合：轮速 + IMU + 激光 & 0.0389 & 0.0121 & 0.0399 \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 两条读法要一起说：A 比 B 低 98.7\%、比 C 低 86.6\%——但仿真里激光拿到的是
+      \textbf{路标级}距离--方位，不是整帧点云，所以不能据此说「激光 SLAM 一定更好」。
+    \item 融合线最好的组合（0.0389 m）比单用轮速 + 激光（0.0450 m）只低一点：
+      在这条「激光已经足够」的序列上，其他传感器的边际增益本来就小。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A 线与 B 线：轨迹与误差随时间的形态}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \includegraphics[width=0.95\linewidth]{a_trajectories.png}
+      \begin{center}\scriptsize A 线：真值与三条估计轨迹\end{center}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \includegraphics[width=0.95\linewidth]{b_visual_position_errors.png}
+      \begin{center}\scriptsize B 线：位置误差随时间的对照\end{center}
+    \end{column}
+  \end{columns}
+  \vspace{-1mm}
+  \begin{itemize}\scriptsize
+    \item A 整段都在厘米级；B 在转弯处丢关联涨到米级，靠局部 BA 与回环压回 1.73 m。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{融合线：传感器边际增益矩阵（10 组 $\times$ 3 个种子）}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{center}\scriptsize
+        \begin{tabular}{lrr}
+          \toprule
+          组合 & ATE 均值 [m] & RPE 均值 [m] \\
+          \midrule
+          W（轮速只开） & 1.0719 & 0.0159 \\
+          W+L & 0.0450 & 0.0146 \\
+          W+C & 0.1262 & 0.0225 \\
+          W+L+C & 0.1589 & 0.0146 \\
+          I+L & 0.0415 & 0.0138 \\
+          \textbf{W+I+L} & \textbf{0.0389} & 0.0121 \\
+          W+I+L+C & 0.1228 & \textbf{0.0114} \\
+          \bottomrule
+        \end{tabular}
+        \par\vspace{0.5mm}
+        W = 轮速，I = IMU，L = 激光，C = 相机
+      \end{center}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \begin{itemize}\scriptsize
+        \item 激光最有效：只加它，ATE 从 1.0719 降到 0.0450 m（+1.03）。
+        \item 相机单独加也有帮助（+0.95），但差一个量级。
+        \item \textbf{两个外部观测互相抵消}：激光单独 0.0450、相机单独 0.1262，
+          两个都加反而 0.1589 m。
+        \item 相机把 RPE 压低（0.0159 到 0.0114），却把地图 RMS 从 0.036--0.062 m 拉到
+          0.11--0.18 m：它的深度来自地面平面模型，与激光的约束不一致。
+        \item IMU 在激光够用之后只剩 +0.006 m 的 ATE 增益，它买的是 RPE。
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===============================================================
+\section{在数据集上的表现}
+
+\begin{frame}{公开数据集：NTU VIRAL \code{eee\_03}}
+  \begin{itemize}\small
+    \item 换数据的原因：原计划用 KITTI \code{00}，但官方入口要登录、整包约 100.5 GB、
+      没有只下一条序列的选项；NTU VIRAL \code{eee\_03} 免登录、整条序列 2.00 GB，
+      是 18 条里最小最短的一条。
+    \item 它有双目相机（10 Hz）、两台三维激光（10 Hz）、385 Hz IMU 与 Leica 位置真值（20 Hz），
+      三人共用同一份真值。
+    \item 评估口径：0.1 s 时间关联（1507 帧全部关联上），允许刚体对齐且必须写明；
+      \textbf{真值只有位置}（棱镜的四元数列恒为 $(0,0,0,1)$），所以 ATE 与 RPE 都只用位置。
+    \item 真值测的是棱镜，杆臂要用\textbf{估计的姿态}旋到世界系再加，不能在世界系里减固定偏移。
+    \item 有一条决定了后面全部结论的事实：序列有 \textbf{4.75 m 爬升}，是三维运动。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{数据集上：A 线出定量（体素平面 ICP 激光里程计）}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \includegraphics[width=\linewidth]{e7_trajectories.png}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \begin{center}\scriptsize
+        \begin{tabular}{lr}
+          \toprule
+          指标 & 值 \\
+          \midrule
+          帧数 / 时长 & 1507 帧 / 150.8 s \\
+          对齐前 ATE & 23.398 m \\
+          \textbf{对齐后 ATE} & \textbf{2.363 m} \\
+          \textbf{1 s 位移 RPE} & \textbf{0.158 m} \\
+          分段 ATE & 2.81 / 1.16 / 0.75 / 3.54 \\
+          内点中位数 & 5196 \\
+          点面残差 & 0.173 m \\
+          \bottomrule
+        \end{tabular}
+      \end{center}
+      \begin{itemize}\scriptsize
+        \item 误差偏竖直：水平 RMS 2.167 m、垂直 0.943 m；水平路径只超真值 2.5\%。
+        \item 官方参考线 ATE $\le$ 0.20 m、RPE $\le$ 0.03 m 都没达标，
+          这项按\textbf{定性对照}读，不与仿真的 ATE 比高低。
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{数据集上：B、C 与融合线为什么出不了数字}
+  \begin{itemize}\small
+    \item 三者的几何假设都是\textbf{平面}：机体固定在 $z=0$、路标落在一张水平面上。
+      依据可以直接按行号核对：
+  \end{itemize}
+  \vspace{0.5mm}
+  \begin{itemize}\scriptsize
+    \item B 的入口 \code{track\_visual/visual\_odometry.py:38} 累计 SE(2)；
+      \code{camera\_model.py:24} 只有一个 \code{landmark\_z} 字段，
+      \code{:106} 用 \code{depth = (landmark\_z - origin[2]) / ray[2]} 反投影到那张面。
+    \item B 的后端 \code{bundle\_adjustment.py:1} 写着「地图点高度由标定给出」。
+    \item C 的状态是 5 维：\code{track\_vio/vio\_factors.py:9} 写
+      \code{STATE\_DIM = 5}; 预积分是二维：\code{preintegration.py:60} 校验
+      \code{delta\_p.shape != (2,)}。
+    \item 融合线的相机观测同样走 \code{landmark\_z} 的地面平面，所以受同一条限制。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 结论：\textbf{换数据集不解决几何模型不匹配}。要在这条序列上出定量数字，
+      得先把这三处的平面几何换成三维（估 2500--3000 行）。
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{数据集上：半仿真对照（真实轨迹 + 平台模型传感器）}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\linewidth]{e8_trajectories.png}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}\scriptsize
+        \item 轨迹取自 \code{eee\_03} 的 Leica 真值（压平、重采样到平台 100 Hz，
+          15076 点、150.8 s、121.87 m），传感器由平台模型生成，回放与真值差 $2\times10^{-11}$ m。
+        \item 结果：A \textbf{0.021 m}；B 12.976 m、C 11.452 m。
+        \item B 去掉噪声仍是 12.679 m、估计总路程 124.40 m 对真值 121.87 m——不是噪声、也不是尺度。
+        \item 原因是转向量：真实轨迹 121.9 m 转 2618$^\circ$，平台设计序列 185.6 m 只转 720$^\circ$；
+          平面几何的航向误差按转向量累积。
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{总表：每条线在两种数据上的状态}
+  \begin{center}\scriptsize
+    \begin{tabular}{llll}
+      \toprule
+      线 & 仿真 \code{loop\_seed0} & 半仿真（真实轨迹 + 模型传感器） & 真数据 \code{eee\_03} \\
+      \midrule
+      A & \green{0.0224 m}（EKF-SLAM） & \green{0.0211 m} & \green{2.363 m}（定性对照） \\
+      B & \green{1.7312 m} & \red{12.976 m} & \red{跑不起来}（平面假设） \\
+      C & \green{0.1670 m} & \red{11.452 m} & \red{跑不起来}（平面假设） \\
+      融合 & \green{0.0389 m}（最好组合） & 未跑 & \red{跑不起来}（平面假设） \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace{1.5mm}
+  \begin{itemize}\small
+    \item 一句话：\textbf{三条线的几何在仿真上都成立、在真实数据上都不成立；
+      A 线用一套三维激光里程计绕过了这个问题，B、C 与融合线没有绕过去。}
+    \item 「跑不起来」和「只能定性」要分开说：前者给依据（文件与行号），后者给数字。
+  \end{itemize}
+\end{frame}
+
+% ===============================================================
+\section{结论}
+
+\begin{frame}{结论与后续}
+  \begin{block}{结论}
+    \begin{itemize}\small
+      \item 共用平台把「数据、口径、总表」统一了，三条线才能在同一张表里比；这套仿真里激光最好，
+        但它拿到的是路标级量测，不能据此说激光 SLAM 一定更好。
+      \item 视觉单独用不够（5.07 m），与惯性紧耦合后到 0.167 m；零偏估计与帧间传播是关键。
+      \item 回环不是「越多越好」：在已经全局一致的解上加硬约束会把轨迹拉坏，
+        拒绝错误对应比约束本身更重要。
+      \item 传感器边际增益不一定是正的：激光与相机同时用反而比各自单独用差，
+        原因是相机的深度模型与激光的约束不一致。
+      \item 数据集上的分界线是几何：A 线靠三维激光里程计过关，B、C 与融合线只能定性。
+    \end{itemize}
+  \end{block}
+  \vspace{-2mm}
+  \begin{block}{后续}
+    \begin{itemize}\small
+      \item 装 SciPy 与 \code{evo}，补两项没跑的交叉复核。
+      \item 把 B、C、融合三条线的平面几何换成三维（估 2500--3000 行），
+        才能在这条序列上出定量数字。
+      \item 激光换成完整点云、给关联加上真实歧义，再看 JCBB 与 NN 的差别。
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+\begin{frame}[plain]
+  \begin{center}
+    \vspace{1.2cm}
+    {\LARGE\bfseries\color{deepblue} 谢谢}\\[6mm]
+    {\large 报告：\code{report/ch5}--\code{report/ch9}、\code{log/experiments.csv}}\\[2mm]
+    {\large 代码：\code{track\_lidar/}、\code{track\_visual/}、\code{track\_vio/}、\code{track\_fusion/}、\code{platform/}}
+  \end{center}
+\end{frame}
+
+\end{document}

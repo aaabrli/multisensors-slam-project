@@ -96,7 +96,8 @@ py -3 scripts/regenerate_shared_data.py
 | [report/ch5_a_lidar.md](report/ch5_a_lidar.md) | A：方法、E1/E2/E3/E6、失败案例 |
 | [report/ch6_b_visual.md](report/ch6_b_visual.md) | B：视觉前端、BA、回环 |
 | [report/ch7_c_vio.md](report/ch7_c_vio.md) | C：预积分、紧耦合、回环策略 |
-| [report/ch8_evaluation.md](report/ch8_evaluation.md) | 统一评估、三人总表、交叉复核 |
+| [report/ch8_evaluation.md](report/ch8_evaluation.md) | 统一评估、三人总表、交叉复核、传感器边际增益矩阵 |
+| [report/slides/report.pdf](report/slides/report.pdf) | 汇报版幻灯片：共用仿真平台、四条线在仿真与数据集上的表现 |
 | [data/README.md](data/README.md) | 共用数据目录说明 |
 
 ## 目录
