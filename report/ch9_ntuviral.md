@@ -142,7 +142,10 @@ E7 采用 `--map-window 10`：它是测过的三组里全序列对齐后 ATE 与
 - **B、C 的共用前端吃的是仿真事件流，不是图像。** `track_visual/feature_tracker.py:10` 的
   `match_pixels(previous, current, max_distance_px)` 在两组像素点列之间做最近邻一对一匹配；
   `track_vio/visual_frontend.py:60` 的 `visual_tracks_from_sequence(sequence, ...)` 建在它之上。
-  真图像里没有这种输入，前端要新写（特征检测、描述、匹配、三角化）。
+  真图像里没有这种输入，缺的是「从图像产生像素」这一步。本轮补上了
+  `track_visual/image_frontend.py`（Shi-Tomasi 角点 + 13×13 去均值描述子 + 互最近邻与比值
+  检验，纯 NumPy，不用 OpenCV），C 侧由 `track_vio/visual_frontend.py` 的
+  `visual_tracks_from_images` 复用同一套。
 - **本机没有 OpenCV，也没有 SciPy**（Python 3.11.1 / numpy 1.26.2 / Pillow 10.1.0 /
   matplotlib 3.8.2），装包需要审批。
 

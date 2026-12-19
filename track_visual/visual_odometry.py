@@ -8,6 +8,7 @@ import numpy as np
 
 from .camera_data import PROJECT, camera_frames_from_sequence, load_sequence
 from .feature_tracker import FeatureTracker
+from .image_frontend import ImageFeatureTracker, load_image_camera, load_image_frames
 from .planar_geometry import compose, estimate_relative, initialize_point, metric_observations, relative, rotation
 from slam_platform import wrap_angle, write_tum
 
@@ -35,9 +36,13 @@ def build_map(camera, tracks, poses, times):
     return landmarks, sources
 
 
-def estimate_odometry(camera, frames, initial_pose, t0=0.0):
-    """相对位姿基线，选过去帧上共视点对齐并累计 SE(2)。"""
-    tracker = FeatureTracker(max_distance_px=45.0)
+def estimate_odometry(camera, frames, initial_pose, t0=0.0, *, tracker=None):
+    """相对位姿基线，选过去帧上共视点对齐并累计 SE(2)。
+
+    tracker 用来换成真实图像前端（ImageFeatureTracker）；默认用仿真像素的 FeatureTracker。
+    """
+    if tracker is None:
+        tracker = FeatureTracker(max_distance_px=45.0)
     times = np.array([t0] + [frame.timestamp for frame in frames])
     poses = np.zeros((len(times), 3))
     poses[0] = initial_pose
@@ -106,6 +111,25 @@ def run_odometry(directory):
     sequence = load_sequence(directory)
     camera, frames = camera_frames_from_sequence(sequence)
     return camera, estimate_odometry(camera, frames, sequence.gt_poses[0].copy(), sequence.meta["t0"])
+
+
+def run_image_odometry(directory, *, start=0, stop=None, scale=1, camera_name=None,
+                       landmark_z_m=0.0, sigma_px=1.0, initial_pose=None, **options):
+    """在真实图像目录上跑 B 线里程计。
+
+    几何仍是平面模型：机体固定在 z = 0，路标落在一张水平面上。真实图像只有满足
+    「相机与地面平行、特征落在地面上」才符合这个模型，否则位姿没有几何意义，
+    只能用来检查前端是否通。首帧位姿未知，绝对轨迹从零位姿起算。
+    """
+    camera = load_image_camera(directory, camera_name=camera_name, sigma_px=sigma_px,
+                               landmark_z_m=landmark_z_m)
+    frames = load_image_frames(directory, start=start, stop=stop, scale=scale, **options)
+    if len(frames) < 2:
+        raise ValueError("图像里程计至少需要两帧")
+    start_pose = np.zeros(3) if initial_pose is None else np.asarray(initial_pose, dtype=float)
+    return camera, estimate_odometry(
+        camera, frames[1:], start_pose, float(frames[0].timestamp), tracker=ImageFeatureTracker(),
+    )
 
 
 def main():

@@ -14,6 +14,7 @@ sys.path.insert(0, str(PROJECT / "platform"))
 from slam_platform import load_sequence
 from track_visual.camera_data import camera_frames_from_sequence
 from track_visual.feature_tracker import FeatureTracker, TrackObservation
+from track_visual.image_frontend import ImageFeatureTracker, load_image_frames
 
 
 @dataclass(frozen=True, eq=False)
@@ -85,3 +86,31 @@ def load_visual_tracks(directory, *, max_distance_px: float = 45.0) -> VisualTra
         load_sequence(directory),
         max_distance_px=max_distance_px,
     )
+
+
+def visual_tracks_from_images(directory, camera, *, start: int = 0, stop: int | None = None,
+                              scale: int = 1, **options) -> VisualTrackData:
+    """用 B 线的真实图像前端产出 C 线要的轨迹数据。
+
+    与 visual_tracks_from_sequence 的区别只在像素来源：这里读图像文件，
+    跨帧对应由描述子匹配给出。event_indices 记的是该特征在本帧的行号，
+    不是仿真事件流的下标。
+    """
+    frames = load_image_frames(directory, start=start, stop=stop, scale=scale, **options)
+    tracker = ImageFeatureTracker()
+    tracked_frames: list[TrackedCameraFrame] = []
+    for frame in frames:
+        step = tracker.update(frame)
+        tracked_frames.append(
+            TrackedCameraFrame(
+                timestamp=frame.timestamp,
+                pixels=frame.pixels,
+                track_ids=step.track_ids,
+                event_indices=np.arange(len(frame.pixels), dtype=np.intp),
+            )
+        )
+    tracks = {
+        int(track_id): tuple(observations)
+        for track_id, observations in tracker.tracks.items()
+    }
+    return VisualTrackData(camera, tuple(tracked_frames), tracks)
