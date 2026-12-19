@@ -72,7 +72,7 @@ SLAM_Project/
 ├── docs/                 # 本文件等
 ├── platform/             # 共享仿真与评估（勿改语义）
 ├── data/loop_seed0/      # 主仿真（已内置）
-├── data/kitti_00/        # 公开对照说明（原始包本机下）
+├── data/ntu_viral/       # 公开对照说明（免登录镜像，本机下载）
 ├── track_lidar/          # A：est.tum、experiments.csv、脚本
 ├── track_visual/         # B
 ├── track_vio/            # C
@@ -108,4 +108,4 @@ AI 声明按实际工具与模型填写；数字须能从 csv / 脚本重跑。
 | `SLAMTutorial1/2.pdf` | 报告公式与综述骨架 |
 | `.wiki/concepts/` | 知识点蒸馏 |
 | `Project_2` 的 EKF / verify | A 线可迁入 `track_lidar/` |
-| KITTI odometry `00` | 可选公开对照，见 `07` |
+| NTU VIRAL `eee_03` | 公开对照（免登录、2.00 GB）；E7 实做结果：A 出数字，B/C 的平面假设不适用，见 `report/ch9_ntuviral.md` 与 `07` |

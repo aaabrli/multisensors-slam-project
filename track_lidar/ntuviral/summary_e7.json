@@ -1,0 +1,71 @@
+{
+  "name": "E7-lio-horz",
+  "dataset": "ntu_viral/eee_03",
+  "kind": "horz",
+  "frames_total": 1507,
+  "frames_associated": 1507,
+  "duration_s": 150.59137845039368,
+  "elapsed_s": 185.82902500001364,
+  "ate_before_m": 23.397637479999684,
+  "ate_after_m": 2.3629365357733674,
+  "rpe_m": 0.15819262027664893,
+  "rpe_dt_s": 1.0,
+  "stats_before": {
+    "ate_rmse": 23.397637479999684,
+    "mean": 19.769904687491856,
+    "median": 16.34011050542847,
+    "std": 12.514004486693034,
+    "max": 44.310598731125765,
+    "final": 14.299865381108232
+  },
+  "stats_after": {
+    "ate_rmse": 2.3629365357733674,
+    "mean": 1.9578578525796868,
+    "median": 1.573940849272697,
+    "std": 1.322974565584955,
+    "max": 4.917355962282276,
+    "final": 4.917355962282276
+  },
+  "quarters_ate_after": [
+    2.8142279469631877,
+    1.1570255335276451,
+    0.754166483846448,
+    3.5373322651339802
+  ],
+  "align": {
+    "translation_m": 3.5956627368789853,
+    "rotation_deg": 163.445694617586
+  },
+  "icp": {
+    "pairs_mean": 6865.631055076311,
+    "pairs_min": 0,
+    "res_mean": 0.11792109452125032,
+    "res_p95": 0.14480862041968637,
+    "iter_mean": 2.7305905773059056,
+    "frame_times_p95": 0.10362100601196289
+  },
+  "map": {
+    "voxels": 1726,
+    "planar": 567,
+    "points": 62503.0
+  },
+  "prism_offset_flu_m": [
+    -0.293656,
+    0.012288,
+    0.273095
+  ],
+  "params": {
+    "kind": "horz",
+    "max_range": 45.0,
+    "scan_voxel": 0.2,
+    "map_voxel": 1.6,
+    "map_min_points": 8,
+    "planarity": 0.1,
+    "lambda_min_max": 0.01,
+    "max_iter": 12,
+    "max_res": 1.0,
+    "huber": 0.4,
+    "keyframe_dist": 0.4,
+    "map_window": 10
+  }
+}

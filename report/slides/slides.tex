@@ -526,8 +526,21 @@
       B 的回环在无噪声序列上有效，在有噪声序列上只改 RPE 0.8\%。
     \item \textbf{C 的固定回环}：比自主检测回环差 3.4 倍——回环的拒绝逻辑比约束本身更重要。
     \item \textbf{与真实数据的距离}：路标是 24 个固定点、激光是路标级量测，没有点云配准与真实的数据关联歧义。
-      KITTI 只做了定性对照。
+      公开对照改用 NTU VIRAL eee\_03，结果与计划相反：A 线出定量（ATE 2.363 m、RPE 0.158 m），B、C 的平面假设与序列的 4.75 m 爬升冲突，未跑。
   \end{enumerate}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{公开对照 E7：NTU VIRAL \code{eee\_03}（2026-12-19 实做）}
+  \begin{center}
+    \includegraphics[width=0.83\linewidth]{e7_trajectories.png}
+  \end{center}
+  \vspace{-1mm}
+  \begin{itemize}\scriptsize
+    \item A 线出定量：体素平面 ICP（\code{track\_lidar/ntuviral/}）跑完真值覆盖的 1507 帧，对齐后 ATE \textbf{2.363 m}、1 s 位移 RPE \textbf{0.158 m}。
+    \item 误差分解：水平 RMS 2.167 m、垂直 RMS 0.943 m；垂直误差在首尾两段坡上最大。
+    \item B、C 未跑：\code{track\_visual} 与 \code{track\_vio} 是平面（$x,y,\theta$）假设，本序列有 4.75 m 爬升，依据见第 9 章 §9.6。
+  \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------
@@ -544,7 +557,7 @@
   \begin{block}{后续}
     \begin{itemize}\small
       \item 装 SciPy 与 \code{evo}，把两项没跑的交叉复核补上。
-      \item KITTI 00 只做定性对照（下载需要登录，整包 100.5 GB）。
+      \item 公开对照 NTU VIRAL eee\_03 已做完 A 线（整序列 1507 帧）：对齐后 ATE 2.363 m、1 s RPE 0.158 m；B、C 要改成三维才能上这条序列。
       \item 把激光换成完整点云、给关联加上真实歧义，再看 JCBB 与 NN 的差别。
     \end{itemize}
   \end{block}
@@ -554,10 +567,8 @@
 \begin{frame}[fragile]{复现命令}
   \begin{verbatim}
 cd SLAM_Project
-
-cd platform && py -3 -m unittest test_platform && cd ..   # 9 tests
-py -3 -m unittest discover -s track_lidar/tests -t .      # 21 tests
-
+cd platform && py -3 -m unittest test_platform && cd ..   # 9
+py -3 -m unittest discover -s track_lidar/tests -t .      # 43
 export OPENBLAS_NUM_THREADS=1
 py -3 -B -m track_lidar.run_slam --data data/loop_seed0 \
       --mode ekf --out track_lidar/est.tum   # A: 42 s
@@ -567,6 +578,8 @@ py -3 -B -m track_vio.run_experiments --no-log   # C
 py -3 -B track_lidar/experiments/collect_table.py   # csv
 py -3 -B -m track_lidar.experiments.make_figures    # figs
 py -3 -B tools/verify/check_a_metrics.py            # check
+py -3 -B -m track_lidar.ntuviral.run_lio \
+      --data data/ntu_viral/eee_03 --map-window 10   # E7: 186 s
   \end{verbatim}
 \end{frame}
 
@@ -575,7 +588,7 @@ py -3 -B tools/verify/check_a_metrics.py            # check
   \begin{center}
     \vspace{1.2cm}
     {\LARGE\bfseries\color{deepblue} 谢谢}\\[6mm]
-    {\large 报告与数据：\code{report/ch5}--\code{ch8}、\code{log/experiments.csv}}\\[2mm]
+    {\large 报告与数据：\code{report/ch5}--\code{ch9}、\code{log/experiments.csv}}\\[2mm]
     {\large 代码：\code{track\_lidar/}、\code{track\_visual/}、\code{track\_vio/}、\code{platform/}}
   \end{center}
 \end{frame}

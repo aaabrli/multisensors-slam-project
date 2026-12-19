@@ -311,7 +311,7 @@ platform/slam_platform/   全组共用；禁止改 load_sequence / evaluate 语�
 track_lidar/              仅 A（含本线 experiments.csv、est.tum）
 track_visual/             仅 B
 track_vio/                仅 C
-data/                     共用仿真与（可选）kitti_00；不要把原始大包塞进 platform/
+data/                     共用仿真与（可选）ntu_viral；不要把原始大包塞进 platform/
 tools/verify/             谁写谁的脚本，文件名带前缀（check_a_*.py / check_b_*.py / check_c_*.py）
 experiments/              可选：批量总脚本；各自也可在 track 内写 run_*.py
 report/                   各自章节：ch5_a_lidar.md / ch6_b_visual.md / ch7_c_vio.md，统稿人合并

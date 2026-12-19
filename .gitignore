@@ -15,6 +15,14 @@ data/kitti_00/**
 # A 线逐实验轨迹体积大（约 3.4 MB/条）；主线为 est.tum，其余用 rerun_a_all.sh 复现
 track_lidar/est_*.tum
 
+# NTU VIRAL（E7 公开数据）：只跟踪说明、标定、真值与元数据；
+# 图像/点云/IMU 共约 1.2 GB，用 scripts/ntuviral_bag_to_dataset.py 重新生成
+data/ntu_viral/eee_03/image_0/
+data/ntu_viral/eee_03/image_1/
+data/ntu_viral/eee_03/lidar_*.bin
+data/ntu_viral/eee_03/lidar_*_index.csv
+data/ntu_viral/eee_03/imu.csv
+
 # LaTeX 编译中间产物；只跟踪 slides.tex 与 slides.pdf
 report/slides/_check/
 report/slides/*.aux

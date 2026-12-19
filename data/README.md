@@ -1,6 +1,6 @@
 # 共用数据说明
 
-三人只共用这里列出的内容。主实验数字一律来自仿真；KITTI 原始包不进 Git。
+三人只共用这里列出的内容。主实验数字一律来自仿真；公开数据原始包不进 Git。
 
 ## 已内置（克隆后即可用）
 
@@ -36,18 +36,18 @@ py -3 scripts/regenerate_shared_data.py
 
 会覆盖上面两个目录。改完后全组要一起换成新数据，并在例会里记下日期。
 
-## KITTI `00`
+## 公开对照：NTU VIRAL `eee_03`（本机下载）
 
 | 文件 | 是否进 Git |
 |---|---|
-| 图像 / 激光 / IMU 原始包 | **否** |
-| `kitti_00/README.md` | 是 |
-| `kitti_00/gt.tum` | **可以**：一人用脚本生成后提交，全组共用 |
+| 序列 zip / 校准 zip | **否**（合计约 2.05 GB） |
+| `ntu_viral/README.md` | 是 |
+| `ntu_viral/eee_03/gt.tum` | **可以**：一人用公共脚本从官方 CSV 转出后提交，全组共用 |
 
-生成真值（需先有官方 `poses/00.txt`）：
+转真值（需先有官方 `ground_truth/eee_03/ground_truth.csv`）：
 
 ```text
-py -3 scripts/kitti_poses_to_tum.py
+py -3 scripts/ntuviral_gt_to_tum.py
 ```
 
-说明见 [kitti_00/README.md](kitti_00/README.md) 与 [../docs/07_公开数据集选型与计划调整.md](../docs/07_公开数据集选型与计划调整.md)。仿真主线闭环后再下图像/激光；做不了就取消公开对照。
+说明见 [ntu_viral/README.md](ntu_viral/README.md) 与 [../docs/07_公开数据集选型与计划调整.md](../docs/07_公开数据集选型与计划调整.md)。下载链接、SHA-256 与目录约定见 docs/07。KITTI 已不再是本项目口径，它的下载说明留在 [kitti_00/README.md](kitti_00/README.md)，只作备选记录。

@@ -1,6 +1,6 @@
 # C 方向 · 视觉惯性里程计
 
-正式系统使用视觉 BA、100 Hz IMU 预积分、帧间惯性传播和自主检测回环。在全组指定的 `data/loop_seed0` 上，**ATE 为 0.1670 m，1 s RPE 为 0.0096 m**。E4、E5 均使用公共仿真数据。可选的 E7（KITTI 00）尚未运行。
+正式系统使用视觉 BA、100 Hz IMU 预积分、帧间惯性传播和自主检测回环。在全组指定的 `data/loop_seed0` 上，**ATE 为 0.1670 m，1 s RPE 为 0.0096 m**。E4、E5 均使用公共仿真数据。E7（公开对照 NTU VIRAL `eee_03`）未运行：C 的状态是 5 维（`px, py, theta, vx, vy`，`vio_factors.py:9`）、预积分是二维（`preintegration.py:60`），而这条序列的真值有 4.75 m 爬升，平面假设与它冲突；依据见 `report/ch9_ntuviral.md` §9.6。
 
 [第七章报告](../report/ch7_c_vio.md) · [正式轨迹](est.tum) · [运行记录](experiments.csv) · [E4](results/e4.csv) · [E5](results/e5.csv) · [多种子汇总](results/summary.csv)
 

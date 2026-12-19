@@ -89,7 +89,7 @@ py -3 scripts/regenerate_shared_data.py
 | [docs/接口文档.md](docs/接口文档.md) | **用法**：导入、读数据、写 TUM、评估 |
 | [docs/00_SLAM大作业_总体方案与分工.md](docs/00_SLAM大作业_总体方案与分工.md) | 架构、三人职责、统一约定 |
 | [docs/03_SLAM大作业_任务书.md](docs/03_SLAM大作业_任务书.md) | 每人主线 / 扩展 / 实验谁主导 |
-| [docs/07_公开数据集选型与计划调整.md](docs/07_公开数据集选型与计划调整.md) | 仿真 + KITTI `00` |
+| [docs/07_公开数据集选型与计划调整.md](docs/07_公开数据集选型与计划调整.md) | 仿真 + NTU VIRAL `eee_03` |
 | [docs/02_SLAM大作业_接口与验收契约.md](docs/02_SLAM大作业_接口与验收契约.md) | 估计器侧协议草案 |
 | [report/ch5_a_lidar.md](report/ch5_a_lidar.md) | A：方法、E1/E2/E3/E6、失败案例 |
 | [report/ch6_b_visual.md](report/ch6_b_visual.md) | B：视觉前端、BA、回环 |
@@ -110,8 +110,8 @@ SLAM_Project/
   data/
     loop_seed0/        主仿真（有噪声）
     loop_seed0_ideal/  无噪声对照
-    kitti_00/          公开对照说明（原始包本机下载）
-  scripts/             重生成仿真 / KITTI 真值转 TUM
+    ntu_viral/         公开对照说明（免登录镜像，本机下载）
+  scripts/             重生成仿真 / 公开数据真值转 TUM
   track_lidar/         A：EKF-SLAM、JCBB、位姿图回环、实验脚本
   track_visual/        B：视觉前端、局部 BA、位姿图回环
   track_vio/           C：预积分、紧耦合 VIO、回环策略
@@ -126,10 +126,10 @@ SLAM_Project/
 |---|---|---|
 | 主数据 / 三人总表 | `data/loop_seed0` | 已纳入 |
 | 无噪声对照 | `data/loop_seed0_ideal` | 已纳入 |
-| 公开对照（可选） | `data/kitti_00` 原始包 | **不**纳入；本机下载 |
+| 公开对照（可选） | `data/ntu_viral/eee_03` | **不**纳入；本机下载（约 2.05 GB） |
 
 三人比误差时读同一份 `loop_seed0`，不要各自再生成一份。  
-KITTI 只做定性；仿真主线能出 ATE 后再考虑。下载与目录约定见 [docs/07](docs/07_公开数据集选型与计划调整.md) 与 [data/kitti_00/README.md](data/kitti_00/README.md)。
+公开对照是 NTU VIRAL `eee_03`：**A 线已出数字（1507 帧，对齐后 ATE 2.363 m、1 s 位移 RPE 0.158 m），B/C 的平面假设在这条三维序列上不适用**，见 [report/ch9_ntuviral.md](report/ch9_ntuviral.md)。下载与目录约定见 [docs/07](docs/07_公开数据集选型与计划调整.md) 与 [data/ntu_viral/README.md](data/ntu_viral/README.md)。
 
 ## 约定（摘要）
 
