@@ -10,14 +10,18 @@ from track_visual.lsq import least_squares
 from track_visual.planar_geometry import compose, initialize_point, relative, rotation
 
 
-def solve_window(problem, measurements=None, velocity=None, *, iterations=7):
-    """始终保留 B 的 between 和 cam_px。测量为空时只优化位姿和路标。"""
+def solve_window(problem, measurements=None, velocity=None, *, iterations=7, initial_speed=1.0):
+    """始终保留 B 的 between、cam_px 与 cam_depth。测量为空时只优化位姿和路标。
+
+    `initial_speed` 是 IMU 组的初速度假设：窗口内各帧的初始速度由它生成，第一帧随后被传入的
+    `velocity` 覆盖。默认 1.0 与实现里写死的初速度一致，逐窗口都按同一个假设初始化。
+    """
     poses = np.asarray(problem.poses)
     use_imu = measurements is not None
     if use_imu:
         if len(measurements) != len(poses) - 1 or velocity is None:
             raise ValueError("每对关键帧需要一段预积分，第一帧需要给定速度")
-        state = _initial_states(np.asarray(problem.timestamps), poses, 1.)
+        state = _initial_states(np.asarray(problem.timestamps), poses, float(initial_speed))
         state[0, 3:] = velocity
         inertial = [(m, sqrt_information(m.covariance[:5, :5], eigenvalue_floor=1e-10))
                     for m in measurements]
@@ -53,7 +57,7 @@ def solve_window(problem, measurements=None, velocity=None, *, iterations=7):
             if a:
                 col = dim * (a - 1)
                 J[block, col:col + 3] = left
-            if f.kind == "cam_px":
+            if f.kind in ("cam_px", "cam_depth"):
                 col = columns[b]
                 J[block, col:col + 2] = right
             elif b:
@@ -81,7 +85,7 @@ def visual_windows(camera, vo):
     raw = vo.poses[indices]
     poses = raw.copy()
     key = {vo.times[idx]: i for i, idx in enumerate(indices)}
-    tracks = {tid: [(key[o.timestamp], o.pixel) for o in obs if o.timestamp in key]
+    tracks = {tid: [(key[o.timestamp], o.pixel, o.depth) for o in obs if o.timestamp in key]
               for tid, obs in vo.tracks.items()}
     covariance = np.eye(2) * max(camera.sigma_px, 0.5)**2
     gate = max(6, 6 * camera.sigma_px)
@@ -98,21 +102,25 @@ def visual_windows(camera, vo):
                 problem.add_factor("between", (j - 1, j), relative(raw[i - 1], raw[i]),
                                    np.diag([0.24, 0.065, 0.06])**2)
         for tid, obs in tracks.items():
-            inside = [(i, uv) for i, uv in obs if start <= i < end]
+            inside = [(i, uv, depth) for i, uv, depth in obs if start <= i < end]
             if len(inside) < 2:
                 continue
-            point, _ = initialize_point(camera, [(poses[i], uv) for i, uv in inside])
+            point, _ = initialize_point(camera, [(poses[i], uv, depth) for i, uv, depth in inside])
             if point is None:
                 continue
             pixels = []
-            for i, uv in inside:
+            for i, uv, depth in inside:
                 pred = camera.project(poses[i], point, require_visible=False)
                 if pred is not None and np.linalg.norm(uv - pred[:2]) <= gate:
-                    pixels.append((i - start, uv))
+                    pixels.append((i - start, uv, depth))
             if len(pixels) >= 2:
                 problem.add_point(tid, point[:2])
-                for j, uv in pixels:
+                for j, uv, depth in pixels:
                     problem.add_factor("cam_px", (j, tid), uv, covariance)
+                    variance = camera.depth_variance(depth) if depth is not None else None
+                    if variance is not None:
+                        problem.add_factor("cam_depth", (j, tid), np.array([depth]),
+                                           np.array([[variance]]))
         result, report = solve_window(problem)
         windows.append((start, problem, report))
         poses[start:end] = result
@@ -122,12 +130,12 @@ def visual_windows(camera, vo):
     return ba.correct_frames(vo.poses, indices, poses), indices, windows
 
 
-def solve_keyframes(raw, indices, windows, measurements=None, *, iterations=7):
+def solve_keyframes(raw, indices, windows, measurements=None, *, iterations=7, initial_speed=1.0):
     """在同一视觉窗口坐标系内求解，再拼接到开启组自己的首帧位姿。"""
     poses = raw[indices].copy()
     if measurements is not None:
         speeds = np.empty((len(indices), 2))
-        speeds[0] = rotation(poses[0, 2]) @ np.array([1., 0.])
+        speeds[0] = initial_speed * (rotation(poses[0, 2]) @ np.array([1., 0.]))
     reports = []
     for start, problem, _ in windows:
         end = start + len(problem.poses)
@@ -139,7 +147,7 @@ def solve_keyframes(raw, indices, windows, measurements=None, *, iterations=7):
         else:
             rot = rotation(anchor[2] - origin[2])
             states, report = solve_window(problem, measurements[start:end-1], rot.T @ speeds[start],
-                                          iterations=iterations)
+                                          iterations=iterations, initial_speed=initial_speed)
             speeds[start:end] = states[:, 3:] @ rot.T
         poses[start:end] = [compose(anchor, relative(origin, x[:3])) for x in states]
         reports.append(report)

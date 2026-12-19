@@ -11,6 +11,8 @@ $env:OPENBLAS_NUM_THREADS = '1'
 ```
 
 `--sensors` 认 `wheel` / `imu` / `lidar` / `camera` 四个短名，逗号分隔，至少要有一个运动源。
+初速不传时与 C 线同一规则：开头约 1 s 的像素累计位移低于 4 px 记 0，否则记 1 m/s。
+`data/loop_seed0` 取到 1.0，半仿真序列取到 0。`--initial-speed` 可以显式覆盖。
 `run_fusion` 输出 `track_fusion/est_fusion.tum`，可选 `--summary` 写 JSON、`--csv` 追加实验表。
 `combinations` 跑 10 组组合 × 多个种子、算边际增益，写 `log/fusion_matrix.json` 与
 `log/fusion_matrix.md`。
@@ -84,36 +86,37 @@ ATE 0.022446 m、RPE 0.014975 m、地图 0.039 m。本线的 `wheel+lidar` 是�
 
 ## 半仿真口径（第四个口径）
 
-第 9 章 9.7 的半仿真序列（真实轨迹 + 平台模型传感器）四种事件都在，融合线直接能读：
+第 9 章 9.7 的半仿真序列（真实轨迹 + 平台模型传感器）四种事件都在，融合线直接能读。
+平台 IMU 已写入纵向比力，初速按开头像素位移自动判断，这条序列上 10 组都是 0。
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03 `
-    --label P1semi --out log/fusion_matrix_semi_viral.json --markdown log/fusion_matrix_semi_viral.md
+    --label P1semi --out log/fusion_matrix_semi_viral.json --markdown log/fusion_matrix_semi_viral.md `
+    --dump-dir track_fusion/runs/semi_viral_eee03
+.\.venv\Scripts\python.exe -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03_ideal `
+    --label P1semi-ideal --out log/fusion_matrix_semi_viral_ideal.json `
+    --markdown log/fusion_matrix_semi_viral_ideal.md --dump-dir track_fusion/runs/semi_viral_eee03_ideal
 ```
 
-| 组合 | 平台三序列 ATE [m] | 半仿真 ATE [m] |
-|---|---|---|
-| wheel | 1.0719 | 0.1776 |
-| wheel+lidar | 0.0450 | 0.0260 |
-| wheel+camera | 0.1262 | 0.0367 |
-| wheel+lidar+camera | 0.1589 | 0.0487 |
-| imu+lidar | 0.0415 | 67.7924 |
-| imu+camera | 0.1351 | 45.1254 |
-| imu+lidar+camera | 0.1285 | 62.4779 |
-| wheel+imu+lidar | 0.0389 | 58.3462 |
-| wheel+imu+camera | 0.1229 | 22.6475 |
-| wheel+imu+lidar+camera | 0.1228 | 57.9889 |
+| 组合 | 带噪声 ATE [m] | RPE [m] | 地图 RMS [m] | 最大误差 [m] | 无噪声 ATE [m] |
+|---|---|---|---|---|---|
+| wheel | 0.1776 | 0.0158 | — | 0.4338 | 0.0031 |
+| wheel+lidar | 0.0260 | 0.0149 | 0.0170 | 0.0550 | 0.0004 |
+| wheel+camera | 0.0367 | 0.0174 | 0.0352 | 0.0792 | 0.0012 |
+| wheel+lidar+camera | 0.0487 | 0.0137 | 0.0525 | 0.1051 | 0.0004 |
+| imu+lidar | **0.0240** | 0.0127 | 0.0205 | 0.1216 | 0.0012 |
+| imu+camera | 0.0460 | 0.0212 | 0.0502 | 0.3137 | 0.0029 |
+| imu+lidar+camera | 0.0367 | 0.0115 | 0.0470 | 0.1356 | 0.0010 |
+| wheel+imu+lidar | 0.0289 | 0.0121 | 0.0245 | 0.0966 | 0.0025 |
+| wheel+imu+camera | 0.0455 | 0.0160 | 0.0430 | 0.1371 | 0.0070 |
+| wheel+imu+lidar+camera | 0.0398 | **0.0101** | 0.0452 | 0.1188 | 0.0021 |
 
-轮速系的四组在半仿真上更好（0.0260–0.0487 m），而六个以 IMU 作运动源的组合全部崩到 22.6–67.8 m，
-其中 60–93% 的更新被门限拒掉（`imu+lidar` 是 646 次接受、8937 次拒绝）。
-已经排除两种解释：不是噪声（无噪声半仿真上 `imu,lidar` 仍是 64.6 m，
-而同一份代码在平台的无噪声序列上是 4.1e-7 m、18057 次更新全接受），也不是初速（`--initial-speed`
-取 0 或 1 结果完全一样）。
+10 组的更新全部接受。最好的 ATE 是 `imu+lidar` 0.0240 m，最好的 RPE 是四传感器全开的 0.0101 m。
+激光已经在用时再加相机，ATE 和地图都会变差，与平台序列上的机制相同。无噪声时 10 组都在 7 mm 以内。
+图在 `report/figures/fusion_semi_*.png`，完整读法见第 8.6 节。
 
-原因是平台的 IMU 模型纵向比力恒为零：`platform/slam_platform/sensors.py:152` 是
-`specific = np.array([0.0, v * omega, IMU.g])`。平台自己的序列是 1 m/s 匀速，这个简化从不暴露；
-半仿真轨迹的速度在 0–1.74 m/s 之间反复变化，IMU 看不到速度变化，误差超出预积分协方差后被门限
-全部拒掉。所以在这套平台数据上，IMU 只能当航向辅助，不能当唯一的运动源。
+修正前，旧序列的 IMU 纵向比力恒为 0，六个以 IMU 作运动源的组合崩到 22.6–67.8 m。
+轮速系四组当时已经是 0.0260–0.0487 m，与上表相同。
 
 ## 已知限制
 

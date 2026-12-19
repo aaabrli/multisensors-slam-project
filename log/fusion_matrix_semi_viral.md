@@ -1,29 +1,29 @@
-| 组合 | ATE seed0 [m] | ATE 均值 [m] | RPE 均值 [m] | 地图 RMS [m] | 接受/拒绝 |
-|---|---|---|---|---|---|
-| wheel | 0.1776 | 0.1776 | 0.0158 | nan | 0/0 |
-| wheel+lidar | 0.0260 | 0.0260 | 0.0149 | 0.0170 | 9583/0 |
-| wheel+camera | 0.0367 | 0.0367 | 0.0174 | 0.0352 | 5021/0 |
-| wheel+lidar+camera | 0.0487 | 0.0487 | 0.0137 | 0.0525 | 14661/0 |
-| imu+lidar | 67.7924 | 67.7924 | 1.2947 | 3.9669 | 646/8937 |
-| imu+camera | 45.1254 | 45.1254 | 1.1816 | 2.9066 | 579/1263 |
-| imu+lidar+camera | 62.4779 | 62.4779 | 1.2311 | 3.8369 | 980/9840 |
-| wheel+imu+lidar | 58.3462 | 58.3462 | 1.2135 | 2.7289 | 1094/9996 |
-| wheel+imu+camera | 22.6475 | 22.6475 | 0.7216 | 2.4652 | 1376/2042 |
-| wheel+imu+lidar+camera | 57.9889 | 57.9889 | 1.2094 | 2.7586 | 1420/11166 |
+| 组合 | ATE seed0 [m] | ATE 均值 [m] | RPE 均值 [m] | 地图 RMS [m] | 接受/拒绝 | 最大误差 [m] | 路程比 |
+|---|---|---|---|---|---|---|---|
+| wheel | 0.1776 | 0.1776 | 0.0158 | nan | 0/0 | 0.4338 | 1.004 |
+| wheel+lidar | 0.0260 | 0.0260 | 0.0149 | 0.0170 | 9583/0 | 0.0550 | 1.003 |
+| wheel+camera | 0.0367 | 0.0367 | 0.0174 | 0.0352 | 5021/0 | 0.0792 | 1.005 |
+| wheel+lidar+camera | 0.0487 | 0.0487 | 0.0137 | 0.0525 | 14661/0 | 0.1051 | 1.003 |
+| imu+lidar | 0.0240 | 0.0240 | 0.0127 | 0.0205 | 9583/0 | 0.1216 | 1.007 |
+| imu+camera | 0.0460 | 0.0460 | 0.0212 | 0.0502 | 5020/0 | 0.3137 | 1.016 |
+| imu+lidar+camera | 0.0367 | 0.0367 | 0.0115 | 0.0470 | 14659/0 | 0.1356 | 1.006 |
+| wheel+imu+lidar | 0.0289 | 0.0289 | 0.0121 | 0.0245 | 11090/0 | 0.0966 | 1.007 |
+| wheel+imu+camera | 0.0455 | 0.0455 | 0.0160 | 0.0430 | 6527/0 | 0.1371 | 1.008 |
+| wheel+imu+lidar+camera | 0.0398 | 0.0398 | 0.0101 | 0.0452 | 16167/0 | 0.1188 | 1.005 |
 
 | 基准 | 加上 | ATE 减少量 [m]（正=有帮助） |
 |---|---|---|
 | wheel | lidar | +0.1516 |
 | wheel | camera | +0.1409 |
-| wheel+lidar | imu | -58.3203 |
+| wheel+lidar | imu | -0.0030 |
 | wheel+lidar | camera | -0.0227 |
-| wheel+camera | imu | -22.6108 |
+| wheel+camera | imu | -0.0088 |
 | wheel+camera | lidar | -0.0120 |
-| wheel+lidar+camera | imu | -57.9402 |
-| imu+lidar | wheel | +9.4462 |
-| imu+lidar | camera | +5.3145 |
-| imu+camera | wheel | +22.4778 |
-| imu+camera | lidar | -17.3525 |
-| imu+lidar+camera | wheel | +4.4890 |
-| wheel+imu+lidar | camera | +0.3574 |
-| wheel+imu+camera | lidar | -35.3413 |
+| wheel+lidar+camera | imu | +0.0089 |
+| imu+lidar | wheel | -0.0049 |
+| imu+lidar | camera | -0.0127 |
+| imu+camera | wheel | +0.0005 |
+| imu+camera | lidar | +0.0093 |
+| imu+lidar+camera | wheel | -0.0030 |
+| wheel+imu+lidar | camera | -0.0108 |
+| wheel+imu+camera | lidar | +0.0057 |

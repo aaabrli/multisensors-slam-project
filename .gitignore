@@ -23,7 +23,7 @@ data/ntu_viral/eee_03/lidar_*.bin
 data/ntu_viral/eee_03/lidar_*_index.csv
 data/ntu_viral/eee_03/imu.csv
 
-# LaTeX 编译中间产物；只跟踪 slides.tex 与 slides.pdf
+# LaTeX 编译中间产物；只跟踪 report.tex、slides.tex 与两份 PDF
 report/slides/_check/
 report/slides/*.aux
 report/slides/*.fdb_latexmk
@@ -36,11 +36,21 @@ report/slides/*.toc
 report/slides/*.vrb
 report/slides/*.xdv
 report/slides/*.synctex.gz
+report/slides/report_updated.pdf
 
 # 多种子实验的附加仿真序列由平台 generate_sequence 现生成（确定性），不入库；
 # 重新生成：py -3 -B -m track_fusion.experiments.combinations --seeds 0,1,2
 data/loop_seed1/
 data/loop_seed2/
+
+# 半仿真的对照序列由 scripts/make_semi_sim_sequence.py 再生成，不入库。
+# imuax 是第 8.6 节第五个口径的处理序列；depth 是未接入估计器的深度相机试做。
+data/semi_viral_eee03_imuax/
+data/semi_viral_eee03_depth/
+data/semi_viral_eee03_depth_ideal/
+
+# 融合线逐组合轨迹由 combinations --dump-dir 再生成；入库的是矩阵与图。
+track_fusion/runs/
 
 # 汇报版幻灯片的逐页检查图（本地）
 report/slides/_pages/

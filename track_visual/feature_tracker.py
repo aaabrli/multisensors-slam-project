@@ -34,6 +34,7 @@ class TrackObservation:
     timestamp: float
     pixel: np.ndarray
     event_index: int
+    depth: float | None = None  # 相机系深度；无测深事件时为 None
 
 
 @dataclass(frozen=True, eq=False)
@@ -53,13 +54,20 @@ class FeatureTracker:
         self._previous: CameraFrame | None = None
         self._previous_ids = np.empty(0, dtype=np.intp)
 
-    def update(self, frame: CameraFrame) -> TrackingStep:
-        """延续匹配到的轨迹，未匹配观测新建 ID，消失轨迹保留历史。"""
+    def update(self, frame: CameraFrame, *, matches=None) -> TrackingStep:
+        """延续匹配到的轨迹，未匹配观测新建 ID，消失轨迹保留历史。
+
+        matches 是已经算好的 (前一帧行号, 当前帧行号)。里程计在急转时先按预测
+        运动把上一帧像素对齐，再把对齐后的配对传进来。
+        """
         if self._previous is not None and frame.timestamp <= self._previous.timestamp:
             raise ValueError("跟踪帧的时间戳必须严格递增")
 
-        previous_pixels = self._previous.pixels if self._previous is not None else np.empty((0, 2))
-        matches = match_pixels(previous_pixels, frame.pixels, self.max_distance_px)
+        if matches is None:
+            previous_pixels = self._previous.pixels if self._previous is not None else np.empty((0, 2))
+            matches = match_pixels(previous_pixels, frame.pixels, self.max_distance_px)
+        else:
+            matches = np.asarray(matches, dtype=np.intp).reshape(-1, 2)
         lost_ids = np.delete(self._previous_ids, matches[:, 0])
         track_ids = np.full(len(frame.pixels), -1, dtype=np.intp)
         track_ids[matches[:, 1]] = self._previous_ids[matches[:, 0]]
@@ -72,9 +80,12 @@ class FeatureTracker:
         track_ids[new_rows] = new_ids
         for track_id in new_ids:
             self.tracks[int(track_id)] = []
-        for track_id, pixel, event_index in zip(track_ids, frame.pixels, frame.event_indices, strict=True):
+        depths = frame.depths if frame.depths is not None else [None] * len(frame.pixels)
+        for track_id, pixel, event_index, depth in zip(
+                track_ids, frame.pixels, frame.event_indices, depths, strict=True):
+            depth = None if depth is None or not np.isfinite(depth) else float(depth)
             self.tracks[int(track_id)].append(
-                TrackObservation(frame.timestamp, pixel.copy(), int(event_index))
+                TrackObservation(frame.timestamp, pixel.copy(), int(event_index), depth)
             )
 
         self._previous = frame

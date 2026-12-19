@@ -36,7 +36,7 @@ class Factor:
 
 
 class BatchEstimator:
-    """支持 cam_px 和 between 的小规模批量接口，可选稠密或 Schur 求解。"""
+    """支持 cam_px、cam_depth 和 between 的小规模批量接口，可选稠密或 Schur 求解。"""
 
     def __init__(self, camera):
         self.camera = camera
@@ -56,7 +56,7 @@ class BatchEstimator:
         self.points[track_id] = np.array(xy, dtype=float, copy=True)
 
     def add_factor(self, kind, nodes, z, R, **kwargs):
-        if kind not in ("cam_px", "between"):
+        if kind not in ("cam_px", "cam_depth", "between"):
             raise ValueError(f"不支持的因子 {kind}")
         L = np.linalg.cholesky(R)
         self.factors.append(Factor(kind, tuple(nodes), np.array(z, dtype=float, copy=True),
@@ -68,8 +68,12 @@ class BatchEstimator:
             residual, J_a, J_b = between_factor(poses[a], poses[b], factor.z)
         else:
             world = np.r_[points[b], self.camera.landmark_z]
-            residual = self.camera.residual(poses[a], world, factor.z)
-            J_a, J_full = self.camera.jacobian(poses[a], world)
+            if factor.kind == "cam_depth":
+                residual = np.array([self.camera.depth_residual(poses[a], world, factor.z[0])])
+                J_a, J_full = self.camera.depth_jacobian(poses[a], world)
+            else:
+                residual = self.camera.residual(poses[a], world, factor.z)
+                J_a, J_full = self.camera.jacobian(poses[a], world)
             J_b = J_full[:, :2]
         return factor.whiten @ residual, factor.whiten @ J_a, factor.whiten @ J_b
 
@@ -109,7 +113,7 @@ class BatchEstimator:
                     return np.full(rows, np.inf), J
                 if a:
                     J[rows_here, 3 * (a - 1):3 * a] = A
-                if factor.kind == "cam_px":
+                if factor.kind in ("cam_px", "cam_depth"):
                     col = point_cols[b]
                     J[rows_here, col:col + 2] = B
                 elif b:
@@ -151,7 +155,7 @@ def local_bundle_adjustment(camera, odometry, *, window=15, advance=6, step_s=0.
     raw = odometry.poses[indices]
     key_poses = raw.copy()
     kf_for_time = {odometry.times[index]: kf for kf, index in enumerate(indices)}
-    by_track = {tid: [(kf_for_time[o.timestamp], o.pixel) for o in observations
+    by_track = {tid: [(kf_for_time[o.timestamp], o.pixel, o.depth) for o in observations
                       if o.timestamp in kf_for_time] for tid, observations in odometry.tracks.items()}
     end_previous = 0
     reports = []
@@ -169,22 +173,26 @@ def local_bundle_adjustment(camera, odometry, *, window=15, advance=6, step_s=0.
                 R = np.diag([0.24, 0.065, 0.06])**2
                 problem.add_factor("between", (kf - begin - 1, kf - begin), z, R)
         for tid, records in by_track.items():
-            inside = [(kf, uv) for kf, uv in records if begin <= kf < end]
+            inside = [(kf, uv, depth) for kf, uv, depth in records if begin <= kf < end]
             if len(inside) < 2:
                 continue
-            point, _ = initialize_point(camera, [(key_poses[kf], uv) for kf, uv in inside])
+            point, _ = initialize_point(camera, [(key_poses[kf], uv, depth) for kf, uv, depth in inside])
             if point is None:
                 continue
             # 从局部地图初值剔除明显错误关联，避免错误像素拉动整窗。
             accepted = []
-            for kf, uv in inside:
+            for kf, uv, depth in inside:
                 projected = camera.project(key_poses[kf], point, require_visible=False)
                 if projected is not None and np.linalg.norm(uv - projected[:2]) <= max(6, 6 * camera.sigma_px):
-                    accepted.append((kf, uv))
+                    accepted.append((kf, uv, depth))
             if len(accepted) >= 2:
                 problem.add_point(tid, point[:2])
-                for kf, uv in accepted:
+                for kf, uv, depth in accepted:
                     problem.add_factor("cam_px", (kf - begin, tid), uv, R_pixel)
+                    variance = camera.depth_variance(depth) if depth is not None else None
+                    if variance is not None:
+                        problem.add_factor("cam_depth", (kf - begin, tid), np.array([depth]),
+                                           np.array([[variance]]))
 
         report = problem.solve(iters=7)
         reports.append(report)

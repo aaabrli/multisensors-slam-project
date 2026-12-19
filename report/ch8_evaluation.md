@@ -192,51 +192,144 @@ seed 1、2 由平台 `generate_sequence` 生成，只有噪声实现不同。
 
 ### 第四个口径：把矩阵搬到半仿真序列上
 
-9.7 那条半仿真序列（真实轨迹 + 平台模型传感器）四种事件都生成了出来，融合线可以直接读，于是同一套
-10 组组合在第四个口径上再跑一遍（`log/fusion_matrix_semi_viral.json`）：
+9.7 那条半仿真序列（真实轨迹 + 平台模型传感器）四种事件都在，融合线可以直接读。平台 IMU 现在按
+`(v_k - v_{k-1}) / Δt` 写纵向比力，序列已按这个模型重新生成。融合线的初速与 C 线同一规则：开头约
+1 s 的像素累计位移低于 4 px 记 0，否则记 1 m/s。这条序列开头约 6 s 几乎静止，10 组都取到 0。
+`data/loop_seed0` 开头就是 1 m/s，同一规则仍取 1.0，平台上 `wheel+lidar` 仍是 0.0532 m。
 
-| 组合 | 平台三序列 ATE 均值 [m] | 半仿真 ATE [m] |
-|---|---|---|
-| wheel | 1.0719 | 0.1776 |
-| wheel+lidar | 0.0450 | **0.0260** |
-| wheel+camera | 0.1262 | 0.0367 |
-| wheel+lidar+camera | 0.1589 | 0.0487 |
-| imu+lidar | 0.0415 | 67.7924 |
-| imu+camera | 0.1351 | 45.1254 |
-| imu+lidar+camera | 0.1285 | 62.4779 |
-| wheel+imu+lidar | 0.0389 | 58.3462 |
-| wheel+imu+camera | 0.1229 | 22.6475 |
-| wheel+imu+lidar+camera | 0.1228 | 57.9889 |
+带噪声序列（`log/fusion_matrix_semi_viral.json`）：
 
-结论整个反过来：轮速系的四组在半仿真上更好（0.0260–0.0487 m，比平台序列上的 0.0450–1.0719 m 还低），
-而**六个以 IMU 作运动源的组合全部崩到 22.6–67.8 m**，RPE 0.72–1.29，其中 60–93% 的更新被门限拒掉
-（`imu+lidar` 是 646 次接受、8937 次拒绝）。
+| 组合 | ATE [m] | RPE [m] | 地图 RMS [m] | 最大误差 [m] | 路程比 | 接受/拒绝 |
+|---|---|---|---|---|---|---|
+| wheel | 0.1776 | 0.0158 | — | 0.4338 | 1.004 | 0/0 |
+| wheel+lidar | 0.0260 | 0.0149 | **0.0170** | **0.0550** | 1.003 | 9583/0 |
+| wheel+camera | 0.0367 | 0.0174 | 0.0352 | 0.0792 | 1.005 | 5021/0 |
+| wheel+lidar+camera | 0.0487 | 0.0137 | 0.0525 | 0.1051 | 1.003 | 14661/0 |
+| imu+lidar | **0.0240** | 0.0127 | 0.0205 | 0.1216 | 1.007 | 9583/0 |
+| imu+camera | 0.0460 | 0.0212 | 0.0502 | 0.3137 | 1.016 | 5020/0 |
+| imu+lidar+camera | 0.0367 | 0.0115 | 0.0470 | 0.1356 | 1.006 | 14659/0 |
+| wheel+imu+lidar | 0.0289 | 0.0121 | 0.0245 | 0.0966 | 1.007 | 11090/0 |
+| wheel+imu+camera | 0.0455 | 0.0160 | 0.0430 | 0.1371 | 1.008 | 6527/0 |
+| wheel+imu+lidar+camera | 0.0398 | **0.0101** | 0.0452 | 0.1188 | 1.005 | 16167/0 |
 
-不是噪声：无噪声的半仿真上 `imu,lidar` 同样是 64.6 m；同一份代码在平台的无噪声序列上是 4.1e-7 m、
-18057 次更新全部接受，实现本身是对的。也不是初速：`--initial-speed` 取 0 或 1 结果完全一样
-（67.7924 对 67.7924）。
+同一套组合在无噪声半仿真上（`log/fusion_matrix_semi_viral_ideal.json`）全部落到 7 mm 以内：
+`wheel+lidar` 与 `wheel+lidar+camera` 都是 0.0004 m，`imu+lidar` 是 0.0012 m，最差的
+`wheel+imu+camera` 是 0.0070 m。带噪声时的厘米级误差来自传感器噪声，实现本身在这条变速轨迹上是闭合的。
 
-原因是平台的 IMU 模型纵向比力恒为零，`platform/slam_platform/sensors.py:152` 是
-`specific = np.array([0.0, v * omega, IMU.g])`。这条半仿真序列上 IMU 报的 `ax` 中位 0.034、
-最大 0.194 m/s²，全部来自 σ = 0.05 的噪声；同期真值 dv/dt 的中位是 0.128、最大 1.767 m/s²，
-横向的 `ay` 则对得上（中位 0.197 对真值 v·ω 的 0.196）。平台自己的轨迹是 1 m/s 匀速，这个简化
-从不暴露；真实来源的轨迹速度在 0–1.74 m/s 之间反复变化，以 IMU 为运动源的预测看不到速度变化，
-误差很快超出预积分协方差，门限开始拒绝修正（第 100 帧 0.11 m、18 次拒绝；300 帧 4.2 m、1175 次；
-600 帧 11.4 m、3296 次），最终只接受 646 次而拒绝 8937 次，滤波器一路飞到 67.8 m。
+和三条线比：A 线在同一条带噪声序列上是 0.0211 m，B 是 1.086 m，C 是 0.124 m。融合线最好的
+`imu+lidar` 是 0.0240 m，和 A 同一量级。这里的路标 id 直接用仿真真值，A 线自己做最近邻关联，
+所以 0.0240 与 0.0211 不能直接比高低。四传感器全开时 RPE 是 0.0101 m，略低于 C 的 0.0109 m；
+ATE 是 0.0398 m，低于 C 的 0.124 m，但高于只开 IMU 与激光的 0.0240 m。相机把局部更紧，
+全局仍被平面深度拉偏。
 
-这一条不只是本线的问题：平台的运动学把「IMU 只测横向比力」写进了数据生成，任何以 IMU 为唯一
-运动源、又碰到变速轨迹的融合都会崩；平台自己的序列因为匀速而恰好躲开了这个坑。
+边际增益（加上一个传感器后 ATE 的减少量，正值表示有帮助）：
+
+| 基准 | 加上 | ATE 减少量 [m] | 基准 | 加上 | ATE 减少量 [m] |
+|---|---|---|---|---|---|
+| wheel | lidar | **+0.1516** | imu+lidar | wheel | −0.0049 |
+| wheel | camera | **+0.1409** | imu+lidar | camera | −0.0127 |
+| wheel+lidar | imu | −0.0030 | imu+camera | wheel | +0.0005 |
+| wheel+lidar | camera | **−0.0227** | imu+camera | lidar | +0.0093 |
+| wheel+camera | imu | −0.0088 | imu+lidar+camera | wheel | −0.0030 |
+| wheel+camera | lidar | −0.0120 | wheel+imu+lidar | camera | −0.0108 |
+| wheel+lidar+camera | imu | +0.0089 | wheel+imu+camera | lidar | +0.0057 |
+
+四条读法：
+
+1. 只有轮速时，激光和相机都把 ATE 从 0.1776 m 拉到 0.03 m 附近。这条序列上轮速里程计本身只有
+   0.18 m，外部观测的绝对增益小于平台序列上的 1 m 量级。
+2. 激光仍然比相机稳。`wheel+lidar` 地图 0.0170 m、最大误差 0.0550 m；`imu+camera` 最大误差
+   0.3137 m，起步附近有一次跳变，之后回到 0.05 m 上下。
+3. 激光已经在用时，再加相机仍然变差：`wheel+lidar` 0.0260 → `wheel+lidar+camera` 0.0487，
+   `imu+lidar` 0.0240 → `imu+lidar+camera` 0.0367。相机继续压低 RPE（四传感器全开是 0.0101），
+   地图 RMS 则从 0.017–0.025 m 升到 0.043–0.053 m。机制与平台序列相同：相机深度来自地面平面。
+4. IMU 现在可以当运动源。`imu+lidar` 0.0240 m 是这张表里最低的 ATE，比 `wheel+lidar` 低 0.0019 m。
+   激光已经够用时再加 IMU，增益只有毫米级，有时还略差（`wheel+lidar` 加 IMU 是 −0.0030 m）。
+
+![半仿真融合：修正前后与无噪声的 ATE](figures/fusion_semi_ate.png)
+
+![半仿真融合：代表组合的水平投影](figures/fusion_semi_trajectories.png)
+
+![半仿真融合：位置误差与累计路径](figures/fusion_semi_errors.png)
+
+![半仿真融合：边际增益](figures/fusion_semi_margins.png)
+
+轨迹上四组代表组合都贴住真值，估计路程 122.3–122.8 m，对真值 121.9 m 是 1.003–1.016 倍。
+`imu+camera` 的误差曲线在起步处冲到 0.31 m，随后回到其余组合附近；其余三组整段都在 0.10 m 以内。
+
+修正前，同一套代码在旧序列上的结果是另一回事。当时平台 IMU 纵向比力恒为 0，六个以 IMU 作运动源的
+组合崩到 22.6–67.8 m，`imu+lidar` 只接受 646 次更新、拒绝 8937 次。轮速系四组当时已经是
+0.0260–0.0487 m，与这次重跑相同，因为它们不读 IMU 的纵向分量。旧序列上把初速取 0 或 1，
+`imu+lidar` 都是 67.7924 m：崩溃由缺失的纵向比力主导。平台序列是 1 m/s 匀速，这个缺口当时没有暴露。
 
 复现：
 
 ```text
 py -3 -B -m track_fusion.experiments.combinations --seeds 0,1,2
 py -3 -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03 --label P1semi \
-    --out log/fusion_matrix_semi_viral.json --markdown log/fusion_matrix_semi_viral.md
+    --out log/fusion_matrix_semi_viral.json --markdown log/fusion_matrix_semi_viral.md \
+    --dump-dir track_fusion/runs/semi_viral_eee03
+py -3 -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03_ideal --label P1semi-ideal \
+    --out log/fusion_matrix_semi_viral_ideal.json --markdown log/fusion_matrix_semi_viral_ideal.md \
+    --dump-dir track_fusion/runs/semi_viral_eee03_ideal
+py -3 -B scripts/make_figures_fusion.py
 ```
 
 结果同时写 `log/fusion_matrix.json`、`log/fusion_matrix.md`，并按 `P1-<组合>-s<种子>` 追加到
-`log/experiments.csv`（半仿真口径的行名是 `P1semi-<组合>-s0`）。
+`log/experiments.csv`（半仿真口径的行名是 `P1semi-<组合>-s0` 与 `P1semi-ideal-<组合>-s0`）。
+
+### 第五个口径：C 线在半仿真序列上的初速度与纵向比力
+
+下面这张表是修正前的对照，序列和代码都还是当时的口径。之后平台 IMU 改为写入纵向比力，C 改为按开头像素位移判断初速；当前 E8 的 C 线 ATE 是 0.124 m，见第 9.7 节。
+
+上面的矩阵是融合线的口径。C 线没有轮速，它的初速度由实现写死为 1 m/s，纵向比力同样来自平台那份
+纵向恒为 0 的 IMU，所以这两件事要在 C 线上单独量一遍。生成器为此加了两个开关：`--imu-longitudinal-accel`
+把真值的 `dv/dt` 写进 IMU 的 x 向比力，`--layout eee03` 用 15 个路标、spacing 8 m、距离 2.5--10 m 的
+布局，与存档序列的几何一致。处理序列 `data/semi_viral_eee03_imuax` 与原序列**逐位相同**（GT、路标、
+相机像素、激光、轮速、时间戳的全部数据都是 0 差），只差 IMU 的第 4 个分量，且补上的值等于真值的
+`(v[k]-v[k-1])/DT`（与生成器自己的 `v_step` 最大差 1.1e-16，中位 0.1279、最大 1.7674 m/s²）。
+五组对照（`log/vio_imu_matrix.md`）：
+
+| 配置 | ATE [m] | 平均位置误差 [m] | 前 5 s 均值 [m] | 最大误差 [m] | RPE [m] |
+|---|---|---|---|---|---|
+| 原设置（初速 1 m/s） | 11.4515 | 10.3736 | 2.1669 | 19.8354 | 0.3767 |
+| 仅初速归零 | 7.4900 | 5.8169 | 0.0263 | 14.8462 | 0.3477 |
+| 仅补纵向比力 | 8.4263 | 8.2929 | 2.1708 | 10.0698 | 0.1724 |
+| 两项都改 | 0.9339 | 0.6726 | 0.0029 | 1.9361 | 0.0166 |
+| 两项都改 · 回环前 | 0.1473 | 0.1231 | 0.0029 | 0.3260 | 0.0121 |
+
+（上表第一行的基准可以复现：把当前工作区的代码在 9.7 那条序列上重跑，ATE 与 RPE 是 11.451507 m 与
+0.376688 m，与 `log/experiments.csv` 第 34 行、提交版轨迹 `scripts/semi_sim_runs/est_c.tum` 一致。）
+
+读法：初速度与纵向比力各修一半，两个都修才是量级上的修正（11.46 → 0.93 m），而且修好之后自主回环
+反而把 0.15 m 抬到 0.93 m，与 8.2 节「误差已经小了，回环就开始拉差」是同一件事。单看平均值，
+修初速度（前 5 秒均值 2.17 → 0.03 m）主要是把起步那段拉回来，修纵向比力（RPE 0.3767 → 0.1724）
+才是让速度在整个轨迹上跟得上真值；这与评审文档「初速度只能解释起步阶段」的判断方向一致，但它给的
+五组数字（11.31 / 12.12 / 2.32 / 1.30 / 0.17 m）与本口径对不上，其中「仅初速归零」在文档里比基准更差
+（12.12 对 11.31），本口径是明显更好（7.49 对 11.46）。另有一项重现性核对：不带 `--depth` 的原设置
+重新生成与 E8 存档逐位一致（含相机像素），所以上表第一行的基准就是存档本身。
+
+![C 线半仿真对照：五组水平投影，灰线为真值，五栏共用同一坐标范围](figures/c_imu_trajectories.png)
+
+![左：位置误差随时间；右：累计路径长度](figures/c_imu_position_errors.png)
+
+轨迹上看得更直接。原设置与仅初速归零两组的起步误差很快到 1--5 m，约 82 s 之后又跳一档（原设置到
+15--20 m），末段压到真值下方 20 m 以外；只补纵向比力那一组形状不再外扩，但整条轨迹转了、平移了，
+ATE 仍有 8.43 m；两项都改之后才贴住真值，回环前那一组最紧。五组的估计路程都接近真值（116.7--128.9 m
+对 121.9 m，0.96--1.06 倍），所以 C 线的问题不是路程算错，而是速度尺度与真值对不上之后，整条轨迹在
+水平面上的朝向和位置漂移。
+
+复现：
+
+```text
+py -3 -B scripts/imu_matrix.py
+py -3 -B scripts/seq_diff.py data/semi_viral_eee03 data/semi_viral_eee03_imuax a_x
+```
+
+`scripts/imu_matrix.py` 跑上表五组；`scripts/seq_diff.py` 核对两份序列只差 IMU 的纵向分量；处理序列的
+生成命令与逐位核对结果都写在 `log/vio_imu_matrix.md`。
+
+
 
 ## 8.7 复现与提交物
 
@@ -252,15 +345,25 @@ export OPENBLAS_NUM_THREADS=1
 bash track_lidar/experiments/rerun_a_all.sh                     # A 的八条（约 15 min）
 py -3 -B -m track_visual.run_experiments                  # B 的三条
 py -3 -B -m track_vio.run_experiments --no-log            # C 的主线
+py -3 -B scripts/imu_matrix.py                           # 8.6 第五个口径：初速度 / 纵向比力五组对照
+py -3 -B scripts/seq_diff.py data/semi_viral_eee03 data/semi_viral_eee03_imuax a_x
+                                                          # 核对处理序列只差 IMU 的纵向分量
 
 # 汇总与出图
 py -3 -B track_lidar/experiments/collect_table.py         # → log/experiments.csv
 py -3 -B -m track_lidar.experiments.make_figures          # → report/figures/a_*.png
+py -3 -B scripts/make_figures_c_imu.py                    # → report/figures/c_imu_*.png（8.6 第五个口径）
+py -3 -B scripts/make_figures_fusion.py                   # → report/figures/fusion_semi_*.png（8.6 第四个口径）
 py -3 -B tools/verify/check_a_metrics.py
 py -3 -B tools/verify/check_b_ekf_step.py
 py -3 -B tools/verify/check_a_preintegration.py
 ```
 
 提交物：`track_lidar/`（A 的估计器与实验脚本）、`track_visual/`（B）、`track_vio/`（C）、
-`platform/`（三人共用的仿真与评估）、`report/ch5_a_lidar.md` 与本章、
-`report/figures/a_*.png` 与 B/C 的图、三张 `experiments.csv` 与 `log/experiments.csv`。
+`platform/`（三人共用的仿真与评估）、`scripts/make_semi_sim_sequence.py`（半仿真序列生成器，
+含 8.6 第五个口径用的 `--imu-longitudinal-accel` 与 `--layout eee03`）、`scripts/imu_matrix.py` 与
+`scripts/seq_diff.py`（这两个口径的对照与核对脚本）、`scripts/make_figures_c_imu.py`（第五个口径的
+五组轨迹图）、`report/ch5_a_lidar.md` 与本章、
+`report/figures/a_*.png`、B/C 的图、`report/figures/c_imu_*.png` 与 `report/figures/fusion_semi_*.png`、
+三张 `experiments.csv` 与 `log/experiments.csv`、
+`log/fusion_matrix_semi_viral.md`、`log/fusion_matrix_semi_viral_ideal.md` 与 `log/vio_imu_matrix.md`。

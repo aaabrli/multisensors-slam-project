@@ -187,6 +187,33 @@ class PlatformTest(unittest.TestCase):
         err = nees(np.array([1.0, 2.0, np.pi]), np.eye(3), np.array([0.0, 2.0, -np.pi]))
         self.assertAlmostEqual(err, 1.0)
 
+    def test_imu_longitudinal_specific_force_follows_speed_change(self):
+        from slam_platform.sensors import _sample_imu
+        from slam_platform.spec import DT, IMU
+        from slam_platform.world import GroundTruth
+
+        seq = generate_sequence(seed=0, noise=False)
+        imu = _events_of(seq, "imu")
+        self.assertTrue(imu)
+        self.assertTrue(all(abs(float(z[3])) < 1e-12 for z in imu))
+
+        n = 50
+        times = np.arange(n + 1, dtype=float) * DT
+        speed = np.linspace(0.0, 2.0, n + 1)
+        gt = GroundTruth(
+            times=times,
+            poses=np.zeros((n + 1, 3)),
+            theta_raw=np.zeros(n + 1),
+            v_step=speed,
+            w_step=np.zeros(n + 1),
+        )
+        samples = _sample_imu(gt, n, seed=0, noise=False, ordinal0=0)
+        self.assertAlmostEqual(float(samples[0].z[3]), 0.0)
+        for sample, k in zip(samples[1:], range(2, n + 1)):
+            expected = (speed[k] - speed[k - 1]) / DT
+            self.assertAlmostEqual(float(sample.z[3]), expected, places=9)
+            self.assertAlmostEqual(float(sample.z[5]), IMU.g)
+
     def test_events_are_time_sorted_and_shapes(self):
         seq = generate_sequence(seed=0, noise=True)
         times = [t for t, _, _ in seq.events]

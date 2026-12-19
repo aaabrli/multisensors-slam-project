@@ -6,6 +6,7 @@ import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
 from .bundle_adjustment import BatchEstimator, ba_block_bounds, between_factor
+from .visual_odometry import yaw_rate_from_bearings
 from .camera_data import PROJECT, load_camera_frames, load_sequence
 from .lsq import least_squares
 from .run_slam import run_slam
@@ -23,6 +24,13 @@ class BackendTest(unittest.TestCase):
                 assert_allclose(x, [2, 3], atol=1e-5)
                 self.assertLess(report.chi2_after, 1e-8)
         self.assertEqual(ba_block_bounds(2, 3), {"pose": (0, 6), "point": (6, 12)})
+
+    def test_yaw_rate_accepts_a_consistent_fast_turn(self):
+        # 0.30 rad/帧超过旧的 0.16 预测门限；路标一致时仍应跟上。
+        rate = yaw_rate_from_bearings(np.full(4, 0.30), 0.1, 0.0)
+        self.assertAlmostEqual(rate, 0.78 * 3.0, places=6)
+        held = yaw_rate_from_bearings(np.array([0.30, -0.4, 1.2, -1.1]), 0.1, 0.2)
+        self.assertAlmostEqual(held, 0.2)
 
     def test_between_jacobians(self):
         a, b = np.array([9., 1.2, .3]), np.array([9.7, 4.2, -.2])

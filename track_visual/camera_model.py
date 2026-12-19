@@ -8,6 +8,22 @@ import numpy as np
 _MIN_DEPTH = 1e-6  # 与平台的深度判据一致，单位为米。
 
 
+def depth_sigma_per_m2(meta):
+    """从 meta 的测深传感器描述推标准差系数；没有就返回 None。
+
+    伪立体给出的是视差噪声，深度噪声按经典放大 σ_z = z²·σ_d/(f·B) 折算，
+    与生成端 `depth_noise_sigma` 用的是同一个公式。
+    """
+    spec = meta.get("depth_sensor")
+    if not spec:
+        return None
+    focal = float(spec["focal_px"])
+    baseline = float(spec["baseline_m"])
+    if focal <= 0 or baseline <= 0:
+        return None
+    return float(spec["sigma_disparity_px"]) / (focal * baseline)
+
+
 @dataclass(frozen=True, eq=False)
 class CameraModel:
     fx: float
@@ -22,6 +38,7 @@ class CameraModel:
     R_bc: np.ndarray
     t_bc: np.ndarray
     landmark_z: float
+    depth_sigma_per_m2: float | None = None  # 测深标准差系数，σ_z = 系数 × z²
 
     @classmethod
     def from_meta(cls, meta):
@@ -36,6 +53,7 @@ class CameraModel:
             R_bc=np.array(camera["R_bc"], dtype=float),
             t_bc=np.array(camera["t_bc_m"], dtype=float),
             landmark_z=float(meta["landmark_z_m"]),
+            depth_sigma_per_m2=depth_sigma_per_m2(meta),
         )
 
     @staticmethod
@@ -106,6 +124,13 @@ class CameraModel:
         depth = (self.landmark_z - origin[2]) / ray[2]
         return origin + depth * ray if depth > _MIN_DEPTH else None
 
+    def backproject_depth(self, pose, pixel, depth):
+        """返回射线上给定相机系深度处的世界系三维点，用于测深观测。"""
+        if not np.isfinite(depth) or depth <= _MIN_DEPTH:
+            return None
+        origin, ray = self.backproject_ray(pose, pixel)
+        return origin + depth * ray
+
     def residual(self, pose, point, pixel):
         """像素残差 z_obs - h，正深度时保留画幅外残差供优化使用。"""
         prediction = self.project(pose, point, require_visible=False)
@@ -127,3 +152,32 @@ class CameraModel:
         d_body_pose = np.column_stack((-R_wb.T[:, :2], [point_b[1], -point_b[0], 0]))
         d_res_body = -d_pixel @ self.R_bc.T
         return d_res_body @ d_body_pose, d_res_body @ R_wb.T
+
+    def depth_prediction(self, pose, point):
+        """返回世界系点在该位姿下的相机系深度。"""
+        point_b = self.world_to_body(pose, point)
+        return float(point_b[0] - self.t_bc[0])
+
+    def depth_residual(self, pose, point, depth):
+        """测深残差 z_obs - 深度预测；传感器给出相机系深度。"""
+        if not np.all(np.isfinite(point)) or not np.isfinite(depth):
+            raise ValueError("测深残差需要有限的世界系点与深度")
+        return float(depth - self.depth_prediction(pose, point))
+
+    def depth_jacobian(self, pose, point):
+        """返回深度残差对 [x, y, yaw] 与世界系点 [X, Y, Z] 的两个 1×3 雅可比。"""
+        R_wb, t_wb = self._body_pose(pose)
+        point_b = R_wb.T @ (point - t_wb)
+        if not np.all(np.isfinite(point_b)):
+            raise ValueError("测深雅可比需要有限的世界系点")
+        # 相机系深度 = p_b[0] - t_bc[0]；预测对位姿的导数是 [-c, -s, p_b[1]]。
+        d_pose = np.array([[R_wb[0, 0], R_wb[1, 0], -point_b[1]]])
+        d_point = np.array([[-R_wb[0, 0], -R_wb[1, 0], 0.0]])
+        return d_pose, d_point
+
+    def depth_variance(self, depth):
+        """测深测量方差；meta 里没有测深传感器描述时返回 None。"""
+        if self.depth_sigma_per_m2 is None or not np.isfinite(depth):
+            return None
+        sigma = self.depth_sigma_per_m2 * float(depth) ** 2
+        return float(max(sigma, 1e-6) ** 2)

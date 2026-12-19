@@ -34,7 +34,9 @@ sys.path.insert(0, str(PROJECT / "platform"))
 from slam_platform.conventions import advance_raw, propagate_unicycle, wrap_angle  # noqa: E402
 from slam_platform.sensors import project_pixel, sample_sensors  # noqa: E402
 from slam_platform.sequence import Sequence, _meta, save_sequence  # noqa: E402
-from slam_platform.spec import DT, IMU_HZ, LANDMARK_Z, SENSOR_IDS, CameraSpec, LidarSpec  # noqa: E402
+from slam_platform.spec import (  # noqa: E402
+    CAMERA, DT, IMU, IMU_HZ, LANDMARK_Z, SENSOR_IDS, SENSOR_RANK, CameraSpec, LidarSpec,
+)
 from slam_platform.world import GroundTruth  # noqa: E402
 
 DEFAULT_GT = PROJECT / "data" / "ntu_viral" / "eee_03" / "gt.tum"
@@ -247,6 +249,122 @@ def reference_counts(directory):
     }
 
 
+# 自造的伪深度视觉传感器用的噪声子流编号，避开平台 spec 里的 11–15。
+PIXEL_STREAM = 41
+DEPTH_STREAM = 42
+HEIGHT_STREAM = 43
+
+# 伪深度事件在 z 里的排布：像素两维加「相机系深度、深度标准差」两维。
+CAM_DEPTH_DIMS = ["u", "v", "depth", "sigma_depth"]
+
+# 归并时把伪深度事件排在相机位置（平台没有这个传感器，rank 表里补一行）。
+MERGE_RANK = dict(SENSOR_RANK)
+MERGE_RANK["cam_depth"] = MERGE_RANK["cam_px"]
+
+
+def landmark_heights(count, *, low, high, seed):
+    """逐路标高度。low == high 时保持平台的「路标都在一张水平面上」假设。"""
+    if high <= low:
+        return np.full(count, float(low))
+    rng = np.random.default_rng(np.random.SeedSequence([HEIGHT_STREAM, seed]))
+    return rng.uniform(float(low), float(high), count)
+
+
+def depth_noise_sigma(depth, *, focal, baseline, sigma_disparity):
+    """由视差噪声推深度噪声：σ_z = z²·σ_d/(f·B)，三角测深的经典放大。"""
+    return sigma_disparity * depth * depth / (focal * baseline)
+
+
+def sample_camera_events(ground_truth, landmarks, heights, *, seed, noise, camera,
+                         baseline=0.259, sigma_disparity=0.25, with_depth=False):
+    """按逐路标高度投影像素事件；with_depth 时同一批事件带上相机系深度。
+
+    平台的 `project_pixel` 只接受标量路标高度（它把路标钉在一张水平面上），这里对每个
+    路标用各自的高度调用它，所以像素与深度互相自洽。深度按 σ_z = z²σ_d/(fB) 加噪，只在
+    噪声打开时加；σ 无论开关噪声都按标称几何写进事件，供估计器当权重用。f 取相机自己的
+    fx，B 是给定的等效立体基线。
+    """
+    step = int(round(IMU_HZ / camera.rate_hz))
+    rng_pixel = np.random.default_rng(np.random.SeedSequence([PIXEL_STREAM, seed]))
+    rng_depth = np.random.default_rng(np.random.SeedSequence([DEPTH_STREAM, seed]))
+    sensor = "cam_depth" if with_depth else "cam_px"
+    events, assignment = [], []
+    for index in range(step, len(ground_truth.times), step):
+        pose = ground_truth.poses[index]
+        stamp = float(ground_truth.times[index])
+        for label, point in enumerate(landmarks):
+            projected = project_pixel(pose, point, float(heights[label]), camera)
+            if projected is None:
+                continue
+            u = float(projected[0])
+            v = float(projected[1])
+            depth = float(projected[2])
+            if noise:
+                u += float(rng_pixel.normal(0.0, camera.sigma_px))
+                v += float(rng_pixel.normal(0.0, camera.sigma_px))
+            if with_depth:
+                sigma = depth_noise_sigma(depth, focal=camera.fx, baseline=baseline,
+                                          sigma_disparity=sigma_disparity)
+                measured = depth + (float(rng_depth.normal(0.0, sigma)) if noise else 0.0)
+                events.append((stamp, sensor, np.array([u, v, measured, max(sigma, 1e-3)])))
+            else:
+                events.append((stamp, sensor, np.array([u, v])))
+            assignment.append(label)
+    return events, np.asarray(assignment, dtype=int)
+
+
+def merge_camera_events(base_events, base_assignment, camera_events, camera_assignment):
+    """按平台口径 (t, 传感器次序) 稳定归并两组事件，返回事件与对齐的关联。"""
+    events = list(base_events) + list(camera_events)
+    assignment = np.concatenate([np.asarray(base_assignment, dtype=int),
+                                 np.asarray(camera_assignment, dtype=int)])
+    order = sorted(range(len(events)),
+                   key=lambda index: (float(events[index][0]), MERGE_RANK[events[index][1]], index))
+    return [events[index] for index in order], assignment[order]
+
+
+def add_longitudinal_specific_force(events, ground_truth, *, rate_hz=IMU.rate_hz, grid_hz=IMU_HZ):
+    """把平台 IMU 写死为 0 的 x 向比力换成真值纵向加速度 ∂v/∂t。
+
+    平台按匀速小车设计，`specific = [0, vω, g]`（见 `platform/slam_platform/sensors.py`
+    的 `_sample_imu`），前进方向的加速度恒为零。这里按「比力 = 加速度 − 重力在机体系
+    的分量」补上该分量：a_x = (v_step[k] − v_step[k−1]) / DT，k 是该样本在细网格上的
+    下标（采样率与细网格同步时逐样本加一）。平台在 x 向原本只有噪声，所以改写后
+    「0 + 噪声」变成「真值 + 噪声」，噪声与偏置的抽样原样保留。
+    """
+    step = int(round(grid_hz / rate_hz))
+    speeds = np.asarray(ground_truth.v_step, dtype=float)
+    out = []
+    sample = 0
+    for event in events:
+        if event[1] != "imu":
+            out.append(event)
+            continue
+        k = (sample + 1) * step
+        sample += 1
+        z = np.array(event[2], dtype=float, copy=True)
+        if 1 <= k < len(speeds):
+            z[3] += (speeds[k] - speeds[k - 1]) / DT
+        out.append((float(event[0]), "imu", z))
+    return out
+
+
+LAYOUTS = {
+    # 走廊路标布局的两套预设；默认那套是仓库里 eee03 之外的数据集在用的。
+    "default": {"spacing": 10.0, "min_distance": 3.0, "max_distance": 22.0},
+    # eee03 那套：15 个路标、最近 2.5 m、最远 10 m，距离中位落到 6.08 m。
+    "eee03": {"spacing": 8.0, "min_distance": 2.5, "max_distance": 10.0},
+}
+
+
+def apply_layout(args):
+    """把 --layout 展成走廊布局的三个数；显式写了某一个时不覆盖它。"""
+    preset = LAYOUTS[args.layout]
+    for key in ("spacing", "min_distance", "max_distance"):
+        if getattr(args, key) is None:
+            setattr(args, key, preset[key])
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="真实轨迹 + 平台传感器的半仿真序列")
     parser.add_argument("--gt", default=str(DEFAULT_GT), help="输入真值轨迹")
@@ -254,22 +372,40 @@ def parse_args(argv=None):
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--ideal", action="store_true",
                         help="关闭传感器噪声，生成无噪声对照序列（默认打开噪声）")
+    parser.add_argument("--depth", action="store_true",
+                        help="相机事件带相机系深度（z=[u,v,depth,sigma]），传感器名走 cam_depth")
+    parser.add_argument("--imu-longitudinal-accel", action="store_true",
+                        help="兼容旧命令。平台 IMU 已写入纵向比力，此开关不再改数据")
     parser.add_argument("--smooth-sigma", type=float, default=20.0, help="位置平滑的高斯 sigma（采样点）")
     parser.add_argument("--heading-sigma", type=float, default=10.0, help="航向平滑的高斯 sigma（采样点）")
     parser.add_argument("--heading-window", type=float, default=0.6,
                         help="航向的弧长窗口 [m]：取沿轨迹前后各半窗的弦方向")
     parser.add_argument("--heading-coverage", type=float, default=0.5,
                         help="弧长覆盖不足该比例窗口的采样视为方向无定义（沿用上一帧）")
-    parser.add_argument("--spacing", type=float, default=10.0, help="走廊路标栅格间距 [m]")
-    parser.add_argument("--min-distance", type=float, default=3.0, help="路标到轨迹的最小距离 [m]")
-    parser.add_argument("--max-distance", type=float, default=22.0, help="路标到轨迹的最大距离 [m]")
+    parser.add_argument("--layout", choices=tuple(LAYOUTS), default="default",
+                        help="走廊路标布局：eee03 = spacing 8 m、距离 2.5-10 m（对齐 EEE_03 的几何）；"
+                             "default = spacing 10 m、距离 3-22 m")
+    parser.add_argument("--spacing", type=float, default=None, help="走廊路标栅格间距 [m]，默认随 --layout")
+    parser.add_argument("--min-distance", type=float, default=None,
+                        help="路标到轨迹的最小距离 [m]，默认随 --layout")
+    parser.add_argument("--max-distance", type=float, default=None,
+                        help="路标到轨迹的最大距离 [m]，默认随 --layout")
     parser.add_argument("--duration", type=float, default=None, help="只取轨迹前若干秒")
     parser.add_argument("--compare", default=str(PROJECT / "data" / "loop_seed0"))
+    parser.add_argument("--landmark-height-low", type=float, default=float(LANDMARK_Z),
+                        help="路标高度下界 [m]；与上界相同则保持平台的平面假设")
+    parser.add_argument("--landmark-height-high", type=float, default=float(LANDMARK_Z),
+                        help="路标高度上界 [m]")
+    parser.add_argument("--depth-baseline", type=float, default=0.259,
+                        help="伪深度视觉的等效基线 [m]（默认取 eee_03 双目基线）")
+    parser.add_argument("--depth-sigma-disparity", type=float, default=0.25,
+                        help="视差噪声 [px]，用来推深度噪声 σ_z = z²σ_d/(fB)")
     return parser.parse_args(argv)
 
 
 def main(argv=None):
     args = parse_args(argv)
+    apply_layout(args)
     gt_path = Path(args.gt)
     stamps, raw_xy = load_ground_truth(gt_path)
     times, xy = resample_path(stamps, raw_xy, duration=args.duration)
@@ -281,12 +417,52 @@ def main(argv=None):
                                    max_distance=args.max_distance)
 
     noise = not args.ideal
-    events, associations = sample_sensors(
-        ground_truth, landmarks, seed=args.seed, sensors=SENSOR_IDS, noise=noise,
-    )
-    meta = _meta(args.seed, noise, SENSOR_IDS)
+    if args.depth:
+        base_sensors = tuple(name for name in SENSOR_IDS if name != "cam_px")
+        base_events, base_association = sample_sensors(
+            ground_truth, landmarks, seed=args.seed, sensors=base_sensors, noise=noise,
+        )
+        if args.imu_longitudinal_accel:
+            # 平台 _sample_imu 已经写入纵向比力，再加一次会把 ax 加倍。
+            print("IMU 纵向比力已由平台写入，忽略 --imu-longitudinal-accel")
+        heights = landmark_heights(len(landmarks), low=args.landmark_height_low,
+                                   high=args.landmark_height_high, seed=args.seed)
+        camera_events, camera_association = sample_camera_events(
+            ground_truth, landmarks, heights, seed=args.seed, noise=noise, camera=CAMERA,
+            baseline=args.depth_baseline, sigma_disparity=args.depth_sigma_disparity,
+            with_depth=True,
+        )
+        events, associations = merge_camera_events(
+            base_events, base_association, camera_events, camera_association,
+        )
+        sensors = (*base_sensors, "cam_depth")
+    else:
+        # 不带伪深度时不动平台的相机模型：相机噪声按平台的抽取方式产生，
+        # 这样生成出来的序列与仓库里 data/semi_viral_eee03 一类存档逐位一致。
+        sensors = SENSOR_IDS
+        events, associations = sample_sensors(
+            ground_truth, landmarks, seed=args.seed, sensors=SENSOR_IDS, noise=noise,
+        )
+        if args.imu_longitudinal_accel:
+            print("IMU 纵向比力已由平台写入，忽略 --imu-longitudinal-accel")
+    meta = _meta(args.seed, noise, sensors)
     meta["dataset"] = "semi_viral_eee03"
     meta["world_size_m"] = float(np.max(xy.max(axis=0) - xy.min(axis=0)))
+    meta["z_layout"] = {name: list(dims) for name, dims in meta["z_layout"].items()}
+    meta["angle_index"] = {name: list(dims) for name, dims in meta["angle_index"].items()}
+    if args.depth:
+        meta["z_layout"].pop("cam_px", None)
+        meta["angle_index"].pop("cam_px", None)
+        meta["z_layout"]["cam_depth"] = list(CAM_DEPTH_DIMS)
+        meta["angle_index"]["cam_depth"] = []
+        meta["depth_sensor"] = {
+            "kind": "pseudo_stereo",
+            "focal_px": float(CAMERA.fx),
+            "baseline_m": float(args.depth_baseline),
+            "sigma_disparity_px": float(args.depth_sigma_disparity),
+            "sigma_depth_model": "sigma_z = z^2 * sigma_d / (f * B)",
+            "note": "深度由真值投影加噪生成，不是真实立体匹配的输出",
+        }
     meta["source"] = {
         "kind": "semi_simulation",
         "trajectory": str(gt_path.relative_to(PROJECT)).replace("\\", "/"),
@@ -322,6 +498,13 @@ def main(argv=None):
           f"到轨迹距离中位 {np.median(polyline_distance(landmarks, decimate(xy, step=0.5))):.2f} m")
     print(f"传感器：事件 {len(events)} 条，真值 {height} 行，"
           f"关联 {0 if associations is None else associations.shape[0]} 条")
+    if args.depth:
+        depths = np.asarray([event[2][2] for event in camera_events], dtype=float)
+        sigmas = np.asarray([event[2][3] for event in camera_events], dtype=float)
+        print(f"伪深度：{len(depths)} 条，深度中位 {np.median(depths):.2f} m、最大 {depths.max():.2f} m；"
+              f"σ 中位 {np.median(sigmas):.3f} m、最大 {sigmas.max():.3f} m"
+              f"（f={CAMERA.fx:.0f} px、B={args.depth_baseline:.3f} m、"
+              f"σ_d={args.depth_sigma_disparity:.2f} px）")
     print(f"可见路标（本次序列）：激光 {describe(visible_counts(ground_truth.poses, landmarks, rate_hz=LidarSpec().rate_hz, kind='lidar'))}")
     print(f"可见路标（本次序列）：相机 {describe(visible_counts(ground_truth.poses, landmarks, rate_hz=CameraSpec().rate_hz, kind='camera'))}")
     if args.compare and (Path(args.compare) / "sequence.npz").exists():

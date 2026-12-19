@@ -88,12 +88,46 @@ def fixed_loop(data, local):
     return optimize_graph(data.windows[0][1].camera, data.times, local, data.nodes, data.edges)
 
 
+def estimate_initial_speed(sequence, *, window_s=1.0, pixel_gate=4.0, moving_speed=1.0):
+    """用开头约 1 s 的像素累计位移判断初速。
+
+    静止段（含 1 px 噪声）1 s 累计中位约 2 px，平台巡航 1 m/s 约 12 px。
+    低于门限记 0；高于门限沿用巡航初速。显式传入 initial_speed 时不走这里。
+    """
+    from track_visual.camera_data import camera_frames_from_sequence
+    from track_visual.feature_tracker import FeatureTracker
+
+    _, frames = camera_frames_from_sequence(sequence)
+    tracker = FeatureTracker(max_distance_px=45.0)
+    first, last = {}, {}
+    for frame in frames:
+        if frame.timestamp > window_s:
+            break
+        step = tracker.update(frame)
+        for track_id, pixel in zip(step.track_ids, frame.pixels, strict=True):
+            key = int(track_id)
+            point = np.asarray(pixel, dtype=float)
+            first.setdefault(key, point)
+            last[key] = point
+    common = set(first) & set(last)
+    if len(common) < 2:
+        return float(moving_speed)
+    shift = [np.linalg.norm(last[key] - first[key]) for key in common]
+    if float(np.median(shift)) < pixel_gate:
+        return 0.0
+    return float(moving_speed)
+
+
 def solve(data, sequence, *, iterations=ITERATIONS, imu_stride=1, gyro_bias=0.,
           accel_bias=(0., 0.), injected_gyro_bias=0., injected_accel_bias=(0., 0.),
-          estimate_bias=False, use_imu=True, use_loop=True, loop_mode='redetect', dense=True):
+          estimate_bias=False, use_imu=True, use_loop=True, loop_mode='redetect', dense=True,
+          initial_speed=None):
     idx = data.indices
     bias = np.array([gyro_bias, *accel_bias], dtype=float)
     if use_imu:
+        if initial_speed is None:
+            initial_speed = estimate_initial_speed(sequence) if sequence is not None else 1.0
+        initial_speed = float(initial_speed)
         intervals = _imu_sample_windows(
             sequence, data.times, imu_stride=imu_stride, injected_gyro_bias=injected_gyro_bias,
             injected_accel_bias=injected_accel_bias)
@@ -105,7 +139,8 @@ def solve(data, sequence, *, iterations=ITERATIONS, imu_stride=1, gyro_bias=0.,
         measurements = _preintegrate_windows(sequence, data.times[idx], grouped,
                                               gyro_bias=bias[0], accel_bias=bias[1:])
         poses, speeds, reports = solve_keyframes(data.raw, idx, data.windows, measurements,
-                                                 iterations=iterations)
+                                                 iterations=iterations,
+                                                 initial_speed=initial_speed)
         if dense:
             local = propagate(data.times, idx, poses, speeds, intervals, bias)
         else:
@@ -128,7 +163,8 @@ def solve(data, sequence, *, iterations=ITERATIONS, imu_stride=1, gyro_bias=0.,
     else:
         raise ValueError(f"未知回环模式 {loop_mode}")
     windows = tuple(WindowReport(int(idx[start]), int(idx[start + len(p.poses)-1])+1,
-                                 sum(f.kind == "cam_px" for f in p.factors), len(p.points), report)
+                                 sum(f.kind in ("cam_px", "cam_depth") for f in p.factors),
+                                 len(p.points), report)
                     for (start, p, _), report in zip(data.windows, reports, strict=True))
     return Result(data.times, result, local, idx, windows, bias[None, :] if use_imu else np.empty((0, 3)),
                   loop_mode, len(edges), graph, iterations)

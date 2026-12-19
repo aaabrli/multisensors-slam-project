@@ -312,7 +312,25 @@
         \item 相机把 RPE 压低（0.0159 到 0.0114），却把地图 RMS 从 0.036--0.062 m 拉到
           0.11--0.18 m：它的深度来自地面平面模型，与激光的约束不一致。
         \item IMU 在激光够用之后只剩 +0.006 m 的 ATE 增益，它买的是 RPE。
-        \item \textbf{半仿真口径}（真实轨迹 + 模型传感器）：轮速系 0.026--0.049 m，含 IMU 作运动源的六组全崩到 22.6--67.8 m——平台 IMU 的纵向比力恒为 0，碰到变速轨迹就失去速度约束（第 8.6 节）。
+        \item \textbf{半仿真口径}：IMU 写入纵向比力并按静止起步取初速 0 之后，10 组都能跑。最好的是 IMU+激光 0.0240 m；四传感器全开 0.0398 m，RPE 0.0101 m。激光已在用时再加相机仍然变差（第 8.6 节）。
+        \item C 线修正后半仿真 ATE 是 0.124 m。修正前初速写死 1 m/s、且 IMU 纵向比力为 0 时是 11.45 m（第 8.6 节）。
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{融合线：半仿真序列上的 10 组组合}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\linewidth]{fusion_semi_ate.png}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}\scriptsize
+        \item 序列已按新的 IMU 纵向比力重新生成；初速按开头像素位移取 0。
+        \item 带噪声：IMU+激光 \textbf{0.0240 m}，轮速+激光 0.0260 m，四传感器 0.0398 m。
+        \item 10 组更新全部接受。无噪声时全部低于 7 mm。
+        \item 激光已在用时再加相机，ATE 从 0.024--0.026 m 升到 0.037--0.049 m。
+        \item 修正前，含 IMU 的六组是 22.6--67.8 m。
       \end{itemize}
     \end{column}
   \end{columns}
@@ -397,10 +415,9 @@
       \begin{itemize}\scriptsize
         \item 轨迹取自 \code{eee\_03} 的 Leica 真值（压平、重采样到平台 100 Hz，
           15076 点、150.8 s、121.87 m），传感器由平台模型生成，回放与真值差 $2\times10^{-11}$ m。
-        \item 结果：A \textbf{0.021 m}；B 12.976 m、C 11.452 m。
-        \item B 去掉噪声仍是 12.679 m，总路程胀到 148.99 m（1.22$\times$）——不是噪声，是方向上跑偏。
-        \item 原因是转向量：真实轨迹 121.9 m 转 2618$^\circ$，平台设计序列 185.6 m 只转 720$^\circ$；
-          平面几何的航向误差按转向量累积。
+        \item 结果：A \textbf{0.021 m}；B 1.086 m、C 0.124 m。融合最好 0.024 m（IMU+激光）。
+        \item 修正前 B 12.976 m、C 11.452 m。IMU 纵向比力、C 的初速，以及 B 在急转里的断轨，是当时的原因。
+        \item 无噪声半仿真上 B 0.426 m、C 0.040 m。真数据仍有爬升，平面模型不能直接用。
       \end{itemize}
     \end{column}
   \end{columns}
@@ -413,9 +430,9 @@
       线 & 仿真 \code{loop\_seed0} & 半仿真（真实轨迹 + 模型传感器） & 真数据 \code{eee\_03} \\
       \midrule
       A & \green{0.0224 m}（EKF-SLAM） & \green{0.0211 m} & \green{2.363 m}（定性对照） \\
-      B & \green{1.7312 m} & \red{12.976 m} & \red{跑不起来}（平面假设） \\
-      C & \green{0.1670 m} & \red{11.452 m} & \red{跑不起来}（平面假设） \\
-      融合 & \green{0.0389 m}（最好组合） & \green{0.0260 m}（最好组合） & \red{跑不起来}（平面假设） \\
+      B & \green{1.7312 m} & \green{1.086 m} & \red{跑不起来}（平面假设） \\
+      C & \green{0.1670 m} & \green{0.124 m} & \red{跑不起来}（平面假设） \\
+      融合 & \green{0.0389 m}（最好组合） & \green{0.0240 m}（最好组合） & \red{跑不起来}（平面假设） \\
       \bottomrule
     \end{tabular}
   \end{center}
@@ -424,8 +441,8 @@
     \item 一句话：\textbf{三条线的几何在仿真上都成立、在真实数据上都不成立；
       A 线用一套三维激光里程计绕过了这个问题，B、C 与融合线没有绕过去。}
     \item 「跑不起来」和「只能定性」要分开说：前者给依据（文件与行号），后者给数字。
-    \item 融合线的半仿真口径：轮速系四组 0.0260--0.0487 m，六个以 IMU 作运动源的组合全部崩溃（22.6--67.8 m）——
-      平台的 IMU 纵向比力恒为 0，碰到变速轨迹就失去速度约束（第 8.6 节）。
+    \item 融合线半仿真口径：10 组 ATE 0.0240--0.1776 m，更新全部接受。最好的是 IMU+激光 0.0240 m。
+      修正前 IMU 作运动源的六组曾崩到 22.6--67.8 m。C 线修正后的半仿真 ATE 是 0.124 m（第 9.7 节）。
   \end{itemize}
 \end{frame}
 

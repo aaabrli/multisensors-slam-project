@@ -29,9 +29,9 @@ sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(PROJECT / "platform"))
 
 from slam_platform import (append_experiment, evaluate_poses, generate_sequence,  # noqa: E402
-                           load_associations, load_sequence, save_sequence)
+                           load_associations, load_sequence, save_sequence, write_tum)
 
-from track_fusion.run_fusion import map_rms, parse_sensors, run_sequence  # noqa: E402
+from track_fusion.run_fusion import map_rms, parse_sensors, resolve_initial_speed, run_sequence  # noqa: E402
 
 SENSOR_ORDER = ("wheel", "imu", "lidar", "camera")
 
@@ -65,6 +65,9 @@ def parse_args(argv=None):
     parser.add_argument("--markdown", default=None, help="另存一份 Markdown 表格")
     parser.add_argument("--no-log", action="store_true", help="不追加实验表")
     parser.add_argument("--max-frames", type=int, default=None)
+    parser.add_argument("--initial-speed", type=float, default=None,
+                        help="不传则按开头约 1 s 的像素位移判断：静止为 0，否则 1.0")
+    parser.add_argument("--dump-dir", default=None, help="把每组估计轨迹写成 TUM")
     return parser.parse_args(argv)
 
 
@@ -77,24 +80,57 @@ def ensure_sequence(root: Path, seed: int) -> Path:
     return directory
 
 
-def evaluate_one(directory: Path, sensors, *, seed: int, name: str, max_frames=None) -> dict:
+def _path_length(xy) -> float:
+    points = np.asarray(xy, dtype=float)
+    if points.shape[0] < 2:
+        return 0.0
+    return float(np.linalg.norm(np.diff(points[:, :2], axis=0), axis=1).sum())
+
+
+def _position_errors(times, poses, gt_times, gt_poses) -> np.ndarray:
+    times = np.asarray(times, dtype=float)
+    poses = np.asarray(poses, dtype=float)
+    gt_times = np.asarray(gt_times, dtype=float)
+    gt_poses = np.asarray(gt_poses, dtype=float)
+    truth = np.column_stack([
+        np.interp(times, gt_times, gt_poses[:, 0]),
+        np.interp(times, gt_times, gt_poses[:, 1]),
+    ])
+    return np.linalg.norm(truth - poses[:, :2], axis=1)
+
+
+def evaluate_one(directory: Path, sensors, *, seed: int, name: str, max_frames=None,
+                 initial_speed=None, dump_dir=None) -> dict:
     sequence = load_sequence(directory)
     associations = load_associations(directory)
     # 组合名用的是短别名，run_sequence 认的是平台传感器 id，这里统一过一遍 parse_sensors。
     platform_sensors = parse_sensors(",".join(sensors))
+    speed = resolve_initial_speed(sequence, initial_speed)
     started = perf_counter()
-    times, poses, ekf = run_sequence(sequence, associations, platform_sensors, max_frames=max_frames)
+    times, poses, ekf = run_sequence(sequence, associations, platform_sensors,
+                                     initial_speed=speed, max_frames=max_frames)
     elapsed = perf_counter() - started
-    ate, rpe, _ = evaluate_poses(np.asarray(times, dtype=float), np.asarray(poses),
-                                 sequence.gt_times, sequence.gt_poses)
+    times = np.asarray(times, dtype=float)
+    poses = np.asarray(poses, dtype=float)
+    ate, rpe, _ = evaluate_poses(times, poses, sequence.gt_times, sequence.gt_poses)
+    errors = _position_errors(times, poses, sequence.gt_times, sequence.gt_poses)
     landmark_ids = [int(value) for value in sorted(ekf.initialized)]
     land = (map_rms(ekf, np.asarray(sequence.gt_map), landmark_ids) if landmark_ids
             else float("nan"))
+    truth_path = _path_length(sequence.gt_poses)
+    est_path = _path_length(poses)
+    if dump_dir is not None:
+        dump = Path(dump_dir)
+        dump.mkdir(parents=True, exist_ok=True)
+        write_tum(dump / f"{name}.tum", times, poses)
     return {
         "seed": int(seed), "name": name, "sensors": "+".join(sensors),
         "ate_m": float(ate), "rpe_m": float(rpe), "map_rms_m": float(land),
+        "max_error_m": float(errors.max()) if errors.size else float("nan"),
+        "path_m": float(est_path), "path_ratio": float(est_path / truth_path) if truth_path else float("nan"),
         "accepted": int(ekf.updates_accepted), "rejected": int(ekf.updates_rejected),
         "landmarks": int(len(landmark_ids)), "elapsed_s": float(elapsed),
+        "initial_speed": float(speed),
     }
 
 
@@ -117,9 +153,13 @@ def margins(rows, seed: int) -> list[dict]:
 
 def render(rows, seeds) -> str:
     lines = []
-    header = "| 组合 | " + " | ".join(f"ATE seed{s} [m]" for s in seeds) + " | ATE 均值 [m] | RPE 均值 [m] | 地图 RMS [m] | 接受/拒绝 |"
+    extra = all("max_error_m" in row and "path_ratio" in row for row in rows)
+    header = ("| 组合 | " + " | ".join(f"ATE seed{s} [m]" for s in seeds)
+              + " | ATE 均值 [m] | RPE 均值 [m] | 地图 RMS [m] | 接受/拒绝 |")
+    if extra:
+        header += " 最大误差 [m] | 路程比 |"
     lines.append(header)
-    lines.append("|" + "---|" * (len(seeds) + 5))
+    lines.append("|" + "---|" * (len(seeds) + 5 + (2 if extra else 0)))
     for name, _ in COMBINATIONS:
         subset = [row for row in rows if row["name"] == name]
         if not subset:
@@ -127,11 +167,17 @@ def render(rows, seeds) -> str:
         cells = [f"{row['ate_m']:.4f}" for row in sorted(subset, key=lambda r: r["seed"])]
         ate = float(np.mean([row["ate_m"] for row in subset]))
         rpe = float(np.mean([row["rpe_m"] for row in subset]))
-        land = float(np.nanmean([row["map_rms_m"] for row in subset]))
+        lands = [row["map_rms_m"] for row in subset if np.isfinite(row["map_rms_m"])]
+        land = float(np.mean(lands)) if lands else float("nan")
         accepted = int(sum(row["accepted"] for row in subset))
         rejected = int(sum(row["rejected"] for row in subset))
-        lines.append(f"| {name} | " + " | ".join(cells)
-                     + f" | {ate:.4f} | {rpe:.4f} | {land:.4f} | {accepted}/{rejected} |")
+        line = (f"| {name} | " + " | ".join(cells)
+                + f" | {ate:.4f} | {rpe:.4f} | {land:.4f} | {accepted}/{rejected} |")
+        if extra:
+            max_error = float(np.mean([row["max_error_m"] for row in subset]))
+            path_ratio = float(np.mean([row["path_ratio"] for row in subset]))
+            line += f" {max_error:.4f} | {path_ratio:.3f} |"
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -164,17 +210,21 @@ def main(argv=None):
     for label, seed, directory in directories:
         for name, sensors in COMBINATIONS:
             row = evaluate_one(directory, sensors, seed=seed, name=name,
-                               max_frames=args.max_frames)
+                               max_frames=args.max_frames, initial_speed=args.initial_speed,
+                               dump_dir=args.dump_dir)
             rows.append(row)
             print(f"seed{seed} {name:24s} ATE {row['ate_m']:9.4f} m  RPE {row['rpe_m']:8.4f}  "
-                  f"地图 {row['map_rms_m']:7.4f}  接受 {row['accepted']:6d} / "
-                  f"拒绝 {row['rejected']:5d}  {row['elapsed_s']:5.1f} s")
+                  f"地图 {row['map_rms_m']:7.4f}  最大 {row['max_error_m']:7.4f}  "
+                  f"路程 {row['path_ratio']:.3f}  接受 {row['accepted']:6d} / "
+                  f"拒绝 {row['rejected']:5d}  初速 {row['initial_speed']:.2f}  "
+                  f"{row['elapsed_s']:5.1f} s")
             if not args.no_log:
                 append_experiment(args.csv, name=f"{label}-{name}-s{seed}", seed=seed,
                                   ate=row["ate_m"], rpe=row["rpe_m"], elapsed_s=row["elapsed_s"],
                                   map_error=row["map_rms_m"], dataset=directory.name,
                                   note=f"融合线边际增益矩阵; sensors={row['sensors']}; "
-                                       f"路标 id 来自仿真真值; gate=25")
+                                       f"路标 id 来自仿真真值; gate=25; "
+                                       f"initial_speed={row['initial_speed']:g}")
 
     table = render(rows, seeds)
     print()

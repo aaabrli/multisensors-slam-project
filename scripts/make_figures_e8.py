@@ -71,7 +71,7 @@ def collect(gt_times, gt):
 
 def fig_trajectories(gt, lines, out_path):
     """三栏各画一条线的水平投影，共用同一坐标范围，方便直接比较谁贴住真值。"""
-    figure, axes = plt.subplots(1, 3, figsize=(9.6, 3.9))
+    figure, axes = plt.subplots(1, 3, figsize=(9.6, 4.2))
     extent = [gt[:, :2]] + [line["poses"][:, :2] for line in lines]
     low = np.min([values.min(axis=0) for values in extent], axis=0)
     high = np.max([values.max(axis=0) for values in extent], axis=0)
@@ -91,7 +91,7 @@ def fig_trajectories(gt, lines, out_path):
         axis.legend(fontsize=9, loc="upper left")
     axes[0].set_ylabel("y [m]", fontsize=11)
     figure.suptitle("E8 半仿真对照：三条线的水平投影（未对齐，同一坐标范围）", fontsize=13)
-    figure.tight_layout()
+    figure.tight_layout(rect=(0.0, 0.0, 1.0, 0.90))
     figure.savefig(out_path, dpi=144)
     plt.close(figure)
 

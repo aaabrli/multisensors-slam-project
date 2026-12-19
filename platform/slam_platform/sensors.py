@@ -149,7 +149,13 @@ def _sample_imu(gt: GroundTruth, n: int, seed: int, noise: bool, ordinal0: int) 
         omega = float(gt.w_step[k])
         v = float(gt.v_step[k])
         # 比力 = 加速度 - 重力在机体系的分量。水平静止时 az = +g。
-        specific = np.array([0.0, v * omega, IMU.g], dtype=float)
+        # 纵向比力是这一拍相对上一拍的线速度变化。v_step[0] 只是占位 0，
+        # 第一拍没有上一拍，不能拿它当“从静止加速”。匀速段因此仍是 ax = 0。
+        if k > step:
+            longitudinal = (v - float(gt.v_step[k - step])) / (step * DT)
+        else:
+            longitudinal = 0.0
+        specific = np.array([longitudinal, v * omega, IMU.g], dtype=float)
         gyro = np.array([0.0, 0.0, omega], dtype=float)
         if noise:
             gyro = gyro + rng.normal(0.0, IMU.sigma_gyro, size=3)

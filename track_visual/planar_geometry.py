@@ -23,11 +23,22 @@ def relative(reference, pose):
                  wrap_angle(pose[2] - reference[2])]
 
 
-def metric_observations(camera: CameraModel, pixels):
-    """以本帧机体系为参考，与已知高度平面求交。掠射和远点的深度置信度较低。"""
+def metric_observations(camera: CameraModel, pixels, depths=None):
+    """以本帧机体系为参考：有测深事件就用它定深度，否则与已知高度平面求交。
+
+    平面路径的掠射与远点置信度较低；测深路径直接采信相机给出的深度。
+    """
     local = np.full((len(pixels), 2), np.nan)
-    for i, uv in enumerate(pixels):
-        point = camera.backproject_plane(np.zeros(3), uv)
+    if depths is None:
+        for i, uv in enumerate(pixels):
+            point = camera.backproject_plane(np.zeros(3), uv)
+            if point is not None and np.linalg.norm(point[:2]) <= 1.3 * camera.max_range_m:
+                local[i] = point[:2]
+        return local
+    for i, (uv, depth) in enumerate(zip(pixels, depths, strict=True)):
+        if depth is None or not np.isfinite(depth):
+            continue
+        point = camera.backproject_depth(np.zeros(3), uv, depth)
         if point is not None and np.linalg.norm(point[:2]) <= 1.3 * camera.max_range_m:
             local[i] = point[:2]
     return local
@@ -45,13 +56,18 @@ def rigid_fit(reference, current, weight):
     return np.r_[a - rotation(yaw) @ b, yaw]
 
 
-def estimate_relative(reference, current, prior, *, pixel_sigma, focal, height_gap, camera_offset):
+def estimate_relative(reference, current, prior, *, pixel_sigma, focal, height_gap, camera_offset,
+                      depth_sigma_scale=None):
     """从最小两点刚体假设中选内点，退化时保留预测航向。"""
     if len(reference) == 0:
         return prior.copy(), 0
-    # 由 z = C / (v-c_y) 可知深度方差随距离快速增长。
+    # 深度方差随距离快速增长。默认用平面模型的 z = C / (v-c_y)；有测深时直接给系数。
     depth = np.maximum(np.linalg.norm(reference, axis=1), np.linalg.norm(current, axis=1))
-    uncertainty = 0.08 + max(pixel_sigma, 0.05) * depth**2 / (max(abs(height_gap), 1e-6) * focal)
+    if depth_sigma_scale is None:
+        scale = max(pixel_sigma, 0.05) / (max(abs(height_gap), 1e-6) * focal)
+    else:
+        scale = max(float(depth_sigma_scale), 1e-12)
+    uncertainty = 0.08 + scale * depth**2
     weight = 1.0 / uncertainty**2
     candidates = [prior]
     if len(reference) == 1:
@@ -102,8 +118,29 @@ def triangulate(camera, pose_a, pixel_a, pose_b, pixel_b, *, min_angle=0.015):
     return 0.5 * (origin_a + distances[0] * ray_a + origin_b + distances[1] * ray_b)
 
 
+def sample_parts(sample):
+    """观测样本为 (pose, pixel) 或带测深的 (pose, pixel, depth)。"""
+    if len(sample) == 3:
+        pose, pixel, depth = sample
+        return pose, pixel, depth
+    pose, pixel = sample
+    return pose, pixel, None
+
+
 def initialize_point(camera, samples):
-    """先尝试最大基线三角化，再用高度交点中值降级。"""
+    """有测深就直接采信深度点；否则先尝试最大基线三角化，再用高度交点中值降级。"""
+    parts = [sample_parts(sample) for sample in samples]
+    valid = []
+    for pose, pixel, depth in parts:
+        if depth is None or not np.isfinite(depth) or depth <= 0:
+            continue
+        point = camera.backproject_depth(pose, pixel, depth)
+        if point is not None and np.linalg.norm(point[:2] - pose[:2]) <= 1.3 * camera.max_range_m:
+            valid.append(point)
+    if valid:
+        return np.median(valid, axis=0), "depth"
+
+    samples = [(pose, pixel) for pose, pixel, _ in parts]
     pose_a, uv_a = samples[0]
     pose_b, uv_b = max(samples, key=lambda item: np.linalg.norm(item[0][:2] - pose_a[:2]))
     point = triangulate(camera, pose_a, uv_a, pose_b, uv_b)

@@ -30,6 +30,7 @@ from slam_platform import append_experiment, evaluate, load_associations, load_s
 from slam_platform.conventions import wrap_angle  # noqa: E402
 from slam_platform.sensors import backproject_pixel  # noqa: E402
 from slam_platform.spec import CAMERA, LANDMARK_Z, WHEEL  # noqa: E402
+from track_vio.dense_vio import estimate_initial_speed  # noqa: E402
 from track_vio.event_buffer import ImuSample  # noqa: E402
 from track_vio.preintegration import ImuNoise  # noqa: E402
 
@@ -63,9 +64,17 @@ def _point_from_range_bearing(pose, measurement):
                      float(pose[1]) + distance * np.sin(angle)])
 
 
-def run_sequence(seq, associations, sensors, *, initial_speed=1.0, max_frames=None,
+def resolve_initial_speed(seq, initial_speed=None) -> float:
+    """显式初速优先；否则与 C 线同一规则，按开头约 1 s 的像素位移判断。"""
+    if initial_speed is not None:
+        return float(initial_speed)
+    return float(estimate_initial_speed(seq))
+
+
+def run_sequence(seq, associations, sensors, *, initial_speed=None, max_frames=None,
                  landmark_z=None, verbose=False):
     """按事件时间序跑一遍融合线，返回 (times, poses, ekf)。"""
+    initial_speed = resolve_initial_speed(seq, initial_speed)
     events = list(seq.events)
     assoc = np.asarray(associations).reshape(-1)
     if assoc.size != len(events):
@@ -175,7 +184,8 @@ def parse_args(argv=None):
     parser.add_argument("--summary", type=Path, default=None)
     parser.add_argument("--csv", type=Path, default=PROJECT / "log" / "experiments.csv")
     parser.add_argument("--name", default=None)
-    parser.add_argument("--initial-speed", type=float, default=1.0)
+    parser.add_argument("--initial-speed", type=float, default=None,
+                        help="不传则按开头约 1 s 的像素位移判断：静止为 0，否则 1.0")
     parser.add_argument("--max-frames", type=int, default=None)
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--no-log", action="store_true")
@@ -189,7 +199,8 @@ def main(argv=None):
     started = perf_counter()
     seq = load_sequence(args.data)
     associations = load_associations(args.data)
-    times, poses, ekf = run_sequence(seq, associations, sensors, initial_speed=args.initial_speed,
+    initial_speed = resolve_initial_speed(seq, args.initial_speed)
+    times, poses, ekf = run_sequence(seq, associations, sensors, initial_speed=initial_speed,
                                      max_frames=args.max_frames, verbose=args.verbose)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     write_tum(args.out, times, poses)
@@ -201,7 +212,7 @@ def main(argv=None):
     summary = {
         "name": name, "sensors": list(sensors), "frames": int(times.size),
         "ate_m": float(ate), "rpe_m": float(rpe), "map_rms_m": map_error,
-        "elapsed_s": float(elapsed), "initial_speed": float(args.initial_speed),
+        "elapsed_s": float(elapsed), "initial_speed": float(initial_speed),
         "landmarks_initialized": len(ekf.initialized),
         "updates_accepted": int(ekf.updates_accepted), "updates_rejected": int(ekf.updates_rejected),
         "mean_landmark_sigma_m": float(np.mean([ekf.landmark_sigma_xy(index)
@@ -213,7 +224,7 @@ def main(argv=None):
                           map_error=map_error, dataset=seq.meta.get("dataset", ""),
                           note=(f"融合线; sensors={'+'.join(key for key, value in ALIASES.items() if value in sensors)}"
                                 f"; 运动源={'imu' if 'imu' in sensors else 'wheel'}"
-                                f"; initial_speed={args.initial_speed:g}"
+                                f"; initial_speed={initial_speed:g}"
                                 f"; 路标 id 来自仿真真值; gate=25"))
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if args.summary:

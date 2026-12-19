@@ -132,13 +132,16 @@ SLAM_Project/
 | 主数据 / 三人总表 | `data/loop_seed0` | 已纳入 |
 | 无噪声对照 | `data/loop_seed0_ideal` | 已纳入 |
 | 公开对照（可选） | `data/ntu_viral/eee_03` | **不**纳入；本机下载（约 2.05 GB） |
+| 半仿真 | `data/semi_viral_eee03` 与 `_ideal` | 已纳入 |
+| 半仿真对照序列 | `data/semi_viral_eee03_imuax`、`_depth*` | **不**纳入；脚本再生成 |
+| 融合逐组合轨迹 | `track_fusion/runs/` | **不**纳入；`combinations --dump-dir` 再生成 |
 
 三人比误差时读同一份 `loop_seed0`，不要各自再生成一份。  
 公开对照是 NTU VIRAL `eee_03`：**A 线已出数字（1507 帧，对齐后 ATE 2.363 m、1 s 位移 RPE 0.158 m），B/C 的平面假设在这条三维序列上不适用**，见 [report/ch9_ntuviral.md](report/ch9_ntuviral.md)。下载与目录约定见 [docs/07](docs/07_公开数据集选型与计划调整.md) 与 [data/ntu_viral/README.md](data/ntu_viral/README.md)。
 
-另外有一条半仿真对照（E8）：轨迹取自 `eee_03` 的 Leica 真值，传感器事件由平台模型生成，三条线都能跑。A 0.021095 m、B 12.976 m、C 11.452 m；B、C 相对平台自己设计的无噪声序列（0.526 m / 0.00906 m）明显退化，退化的原因是轨迹的转向量而不是数据集。序列与解释见 [data/semi_viral_eee03/README.md](data/semi_viral_eee03/README.md) 与 [report/ch9_ntuviral.md](report/ch9_ntuviral.md) 第 9.7 节。
+另外有一条半仿真对照（E8）：轨迹取自 `eee_03` 的 Leica 真值，传感器事件由平台模型生成，三条线都能跑。A 0.021095 m、B 1.085863 m、C 0.123901 m。序列与解释见 [data/semi_viral_eee03/README.md](data/semi_viral_eee03/README.md) 与 [report/ch9_ntuviral.md](report/ch9_ntuviral.md) 第 9.7 节。
 
-还有一条融合线（P1 传感器边际增益）：`track_fusion/` 把轮速、IMU、激光、相机当可开关模块放进同一个二维 EKF，10 组组合 × 3 个种子。最好的组合是「轮速 + IMU + 激光」0.0389 m；**激光与相机同时用反而比各自单独用差**（0.0450 / 0.1262 → 0.1589 m），因为相机的深度来自地面平面模型。表格见 [report/ch8_evaluation.md](report/ch8_evaluation.md) 第 8.6 节与 [track_fusion/README.md](track_fusion/README.md)。
+还有一条融合线（P1 传感器边际增益）：`track_fusion/` 把轮速、IMU、激光、相机当可开关模块放进同一个二维 EKF，10 组组合 × 3 个种子。平台序列上最好的组合是「轮速 + IMU + 激光」0.0389 m；**激光与相机同时用反而比各自单独用差**（0.0450 / 0.1262 → 0.1589 m），因为相机的深度来自地面平面模型。半仿真序列重跑之后，10 组都能跑，最好的是「IMU + 激光」0.0240 m，四传感器全开 0.0398 m。表格见 [report/ch8_evaluation.md](report/ch8_evaluation.md) 第 8.6 节与 [track_fusion/README.md](track_fusion/README.md)。
 
 ## 约定（摘要）
 
