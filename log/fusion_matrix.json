@@ -1,0 +1,707 @@
+{
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "rows": [
+    {
+      "seed": 0,
+      "name": "wheel",
+      "sensors": "wheel",
+      "ate_m": 0.7667179509649905,
+      "rpe_m": 0.015988166534307412,
+      "map_rms_m": NaN,
+      "accepted": 0,
+      "rejected": 0,
+      "landmarks": 0,
+      "elapsed_s": 0.22485060000326484
+    },
+    {
+      "seed": 0,
+      "name": "wheel+lidar",
+      "sensors": "wheel+lidar",
+      "ate_m": 0.053152153757563304,
+      "rpe_m": 0.015536145369968744,
+      "map_rms_m": 0.061732137753024094,
+      "accepted": 18057,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 1.8508225999830756
+    },
+    {
+      "seed": 0,
+      "name": "wheel+camera",
+      "sensors": "wheel+camera",
+      "ate_m": 0.18937573753838377,
+      "rpe_m": 0.021139555548178514,
+      "map_rms_m": 0.22018213742108406,
+      "accepted": 5055,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 1.6059551000071224
+    },
+    {
+      "seed": 0,
+      "name": "wheel+lidar+camera",
+      "sensors": "wheel+lidar+camera",
+      "ate_m": 0.23574759596779238,
+      "rpe_m": 0.015522154911084314,
+      "map_rms_m": 0.2642244590583294,
+      "accepted": 23164,
+      "rejected": 46,
+      "landmarks": 24,
+      "elapsed_s": 3.1920629999949597
+    },
+    {
+      "seed": 0,
+      "name": "imu+lidar",
+      "sensors": "imu+lidar",
+      "ate_m": 0.03726477260480056,
+      "rpe_m": 0.013389612732935732,
+      "map_rms_m": 0.03578434731428548,
+      "accepted": 18057,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 5.995694499986712
+    },
+    {
+      "seed": 0,
+      "name": "imu+camera",
+      "sensors": "imu+camera",
+      "ate_m": 0.23485765904595127,
+      "rpe_m": 0.031515455037477345,
+      "map_rms_m": 0.2409227630388314,
+      "accepted": 5050,
+      "rejected": 3,
+      "landmarks": 24,
+      "elapsed_s": 6.143458799982909
+    },
+    {
+      "seed": 0,
+      "name": "imu+lidar+camera",
+      "sensors": "imu+lidar+camera",
+      "ate_m": 0.18428589765291925,
+      "rpe_m": 0.01257472158311447,
+      "map_rms_m": 0.20132143959086654,
+      "accepted": 23166,
+      "rejected": 47,
+      "landmarks": 24,
+      "elapsed_s": 7.9866051000135485
+    },
+    {
+      "seed": 0,
+      "name": "wheel+imu+lidar",
+      "sensors": "wheel+imu+lidar",
+      "ate_m": 0.036172857338711964,
+      "rpe_m": 0.011993254026705315,
+      "map_rms_m": 0.03676058107929518,
+      "accepted": 19913,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 6.480502400023397
+    },
+    {
+      "seed": 0,
+      "name": "wheel+imu+camera",
+      "sensors": "wheel+imu+camera",
+      "ate_m": 0.23232240546130983,
+      "rpe_m": 0.021431168462719082,
+      "map_rms_m": 0.2440058526028814,
+      "accepted": 6913,
+      "rejected": 3,
+      "landmarks": 24,
+      "elapsed_s": 6.219359299982898
+    },
+    {
+      "seed": 0,
+      "name": "wheel+imu+lidar+camera",
+      "sensors": "wheel+imu+lidar+camera",
+      "ate_m": 0.17806843446292578,
+      "rpe_m": 0.011237700985889061,
+      "map_rms_m": 0.19519777988659034,
+      "accepted": 25022,
+      "rejected": 47,
+      "landmarks": 24,
+      "elapsed_s": 8.603023300005589
+    },
+    {
+      "seed": 1,
+      "name": "wheel",
+      "sensors": "wheel",
+      "ate_m": 1.5036864759492026,
+      "rpe_m": 0.01604298747069841,
+      "map_rms_m": NaN,
+      "accepted": 0,
+      "rejected": 0,
+      "landmarks": 0,
+      "elapsed_s": 0.22133999998914078
+    },
+    {
+      "seed": 1,
+      "name": "wheel+lidar",
+      "sensors": "wheel+lidar",
+      "ate_m": 0.04444689099583934,
+      "rpe_m": 0.014283433448845907,
+      "map_rms_m": 0.033721126833729125,
+      "accepted": 18057,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 2.589333300013095
+    },
+    {
+      "seed": 1,
+      "name": "wheel+camera",
+      "sensors": "wheel+camera",
+      "ate_m": 0.10498013413376271,
+      "rpe_m": 0.02272451909716143,
+      "map_rms_m": 0.055505956111256485,
+      "accepted": 5106,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 2.3305191999825183
+    },
+    {
+      "seed": 1,
+      "name": "wheel+lidar+camera",
+      "sensors": "wheel+lidar+camera",
+      "ate_m": 0.168577754992892,
+      "rpe_m": 0.013562154240627308,
+      "map_rms_m": 0.1874278580331998,
+      "accepted": 23275,
+      "rejected": 2,
+      "landmarks": 24,
+      "elapsed_s": 4.5151220000116155
+    },
+    {
+      "seed": 1,
+      "name": "imu+lidar",
+      "sensors": "imu+lidar",
+      "ate_m": 0.03522351460217855,
+      "rpe_m": 0.014130192500247551,
+      "map_rms_m": 0.040882083081541246,
+      "accepted": 18057,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 6.296352299978025
+    },
+    {
+      "seed": 1,
+      "name": "imu+camera",
+      "sensors": "imu+camera",
+      "ate_m": 0.09832938108462479,
+      "rpe_m": 0.03289805055558993,
+      "map_rms_m": 0.04502197634188688,
+      "accepted": 5110,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 5.765428199985763
+    },
+    {
+      "seed": 1,
+      "name": "imu+lidar+camera",
+      "sensors": "imu+lidar+camera",
+      "ate_m": 0.09452747615818734,
+      "rpe_m": 0.011275637249577234,
+      "map_rms_m": 0.10497934453270685,
+      "accepted": 23282,
+      "rejected": 2,
+      "landmarks": 24,
+      "elapsed_s": 8.349814800021704
+    },
+    {
+      "seed": 1,
+      "name": "wheel+imu+lidar",
+      "sensors": "wheel+imu+lidar",
+      "ate_m": 0.038060586552800105,
+      "rpe_m": 0.012268505064723887,
+      "map_rms_m": 0.04502621928012003,
+      "accepted": 19913,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 6.3344505999994
+    },
+    {
+      "seed": 1,
+      "name": "wheel+imu+camera",
+      "sensors": "wheel+imu+camera",
+      "ate_m": 0.07229278879689024,
+      "rpe_m": 0.022152910877010663,
+      "map_rms_m": 0.04740715626664223,
+      "accepted": 6968,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 6.316821000014897
+    },
+    {
+      "seed": 1,
+      "name": "wheel+imu+lidar+camera",
+      "sensors": "wheel+imu+lidar+camera",
+      "ate_m": 0.09564509893843552,
+      "rpe_m": 0.010298638242087262,
+      "map_rms_m": 0.10533493840737126,
+      "accepted": 25138,
+      "rejected": 2,
+      "landmarks": 24,
+      "elapsed_s": 8.94611889999942
+    },
+    {
+      "seed": 2,
+      "name": "wheel",
+      "sensors": "wheel",
+      "ate_m": 0.945187024999758,
+      "rpe_m": 0.015591973714707672,
+      "map_rms_m": NaN,
+      "accepted": 0,
+      "rejected": 0,
+      "landmarks": 0,
+      "elapsed_s": 0.3338767000241205
+    },
+    {
+      "seed": 2,
+      "name": "wheel+lidar",
+      "sensors": "wheel+lidar",
+      "ate_m": 0.03734203335523687,
+      "rpe_m": 0.013866109426463063,
+      "map_rms_m": 0.027041375818346935,
+      "accepted": 18057,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 2.686859799985541
+    },
+    {
+      "seed": 2,
+      "name": "wheel+camera",
+      "sensors": "wheel+camera",
+      "ate_m": 0.08416033795226198,
+      "rpe_m": 0.023637291550455287,
+      "map_rms_m": 0.08425262885705408,
+      "accepted": 5135,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 2.603355200000806
+    },
+    {
+      "seed": 2,
+      "name": "wheel+lidar+camera",
+      "sensors": "wheel+lidar+camera",
+      "ate_m": 0.07243820510459845,
+      "rpe_m": 0.014607880229507368,
+      "map_rms_m": 0.07602228844929089,
+      "accepted": 23279,
+      "rejected": 1,
+      "landmarks": 24,
+      "elapsed_s": 5.019305599998916
+    },
+    {
+      "seed": 2,
+      "name": "imu+lidar",
+      "sensors": "imu+lidar",
+      "ate_m": 0.052041974123752686,
+      "rpe_m": 0.013877361946560241,
+      "map_rms_m": 0.048129108937106306,
+      "accepted": 18057,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 5.850835499993991
+    },
+    {
+      "seed": 2,
+      "name": "imu+camera",
+      "sensors": "imu+camera",
+      "ate_m": 0.07201562552048484,
+      "rpe_m": 0.028603844391324025,
+      "map_rms_m": 0.04119273243354363,
+      "accepted": 5139,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 5.681430500000715
+    },
+    {
+      "seed": 2,
+      "name": "imu+lidar+camera",
+      "sensors": "imu+lidar+camera",
+      "ate_m": 0.1066473838203605,
+      "rpe_m": 0.013354192058733895,
+      "map_rms_m": 0.11306416532389071,
+      "accepted": 23282,
+      "rejected": 1,
+      "landmarks": 24,
+      "elapsed_s": 7.745228299987502
+    },
+    {
+      "seed": 2,
+      "name": "wheel+imu+lidar",
+      "sensors": "wheel+imu+lidar",
+      "ate_m": 0.04243477877946233,
+      "rpe_m": 0.012152303464955565,
+      "map_rms_m": 0.03803385934447234,
+      "accepted": 19913,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 6.03161320000072
+    },
+    {
+      "seed": 2,
+      "name": "wheel+imu+camera",
+      "sensors": "wheel+imu+camera",
+      "ate_m": 0.06408289623131122,
+      "rpe_m": 0.022269452109100238,
+      "map_rms_m": 0.04966907562526285,
+      "accepted": 6996,
+      "rejected": 0,
+      "landmarks": 24,
+      "elapsed_s": 5.731541799992556
+    },
+    {
+      "seed": 2,
+      "name": "wheel+imu+lidar+camera",
+      "sensors": "wheel+imu+lidar+camera",
+      "ate_m": 0.09478708687299404,
+      "rpe_m": 0.012724329739818595,
+      "map_rms_m": 0.09880216708509279,
+      "accepted": 25137,
+      "rejected": 1,
+      "landmarks": 24,
+      "elapsed_s": 7.861837900010869
+    }
+  ],
+  "margins": [
+    {
+      "base": "wheel",
+      "added": "lidar",
+      "extended": "wheel+lidar",
+      "ate_base_m": 0.7667179509649905,
+      "ate_extended_m": 0.053152153757563304,
+      "gain_m": 0.7135657972074272
+    },
+    {
+      "base": "wheel",
+      "added": "camera",
+      "extended": "wheel+camera",
+      "ate_base_m": 0.7667179509649905,
+      "ate_extended_m": 0.18937573753838377,
+      "gain_m": 0.5773422134266067
+    },
+    {
+      "base": "wheel+lidar",
+      "added": "imu",
+      "extended": "wheel+imu+lidar",
+      "ate_base_m": 0.053152153757563304,
+      "ate_extended_m": 0.036172857338711964,
+      "gain_m": 0.01697929641885134
+    },
+    {
+      "base": "wheel+lidar",
+      "added": "camera",
+      "extended": "wheel+lidar+camera",
+      "ate_base_m": 0.053152153757563304,
+      "ate_extended_m": 0.23574759596779238,
+      "gain_m": -0.18259544221022908
+    },
+    {
+      "base": "wheel+camera",
+      "added": "imu",
+      "extended": "wheel+imu+camera",
+      "ate_base_m": 0.18937573753838377,
+      "ate_extended_m": 0.23232240546130983,
+      "gain_m": -0.04294666792292606
+    },
+    {
+      "base": "wheel+camera",
+      "added": "lidar",
+      "extended": "wheel+lidar+camera",
+      "ate_base_m": 0.18937573753838377,
+      "ate_extended_m": 0.23574759596779238,
+      "gain_m": -0.04637185842940861
+    },
+    {
+      "base": "wheel+lidar+camera",
+      "added": "imu",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.23574759596779238,
+      "ate_extended_m": 0.17806843446292578,
+      "gain_m": 0.0576791615048666
+    },
+    {
+      "base": "imu+lidar",
+      "added": "wheel",
+      "extended": "wheel+imu+lidar",
+      "ate_base_m": 0.03726477260480056,
+      "ate_extended_m": 0.036172857338711964,
+      "gain_m": 0.0010919152660885945
+    },
+    {
+      "base": "imu+lidar",
+      "added": "camera",
+      "extended": "imu+lidar+camera",
+      "ate_base_m": 0.03726477260480056,
+      "ate_extended_m": 0.18428589765291925,
+      "gain_m": -0.1470211250481187
+    },
+    {
+      "base": "imu+camera",
+      "added": "wheel",
+      "extended": "wheel+imu+camera",
+      "ate_base_m": 0.23485765904595127,
+      "ate_extended_m": 0.23232240546130983,
+      "gain_m": 0.0025352535846414337
+    },
+    {
+      "base": "imu+camera",
+      "added": "lidar",
+      "extended": "imu+lidar+camera",
+      "ate_base_m": 0.23485765904595127,
+      "ate_extended_m": 0.18428589765291925,
+      "gain_m": 0.050571761393032016
+    },
+    {
+      "base": "imu+lidar+camera",
+      "added": "wheel",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.18428589765291925,
+      "ate_extended_m": 0.17806843446292578,
+      "gain_m": 0.006217463189993472
+    },
+    {
+      "base": "wheel+imu+lidar",
+      "added": "camera",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.036172857338711964,
+      "ate_extended_m": 0.17806843446292578,
+      "gain_m": -0.1418955771242138
+    },
+    {
+      "base": "wheel+imu+camera",
+      "added": "lidar",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.23232240546130983,
+      "ate_extended_m": 0.17806843446292578,
+      "gain_m": 0.054253970998384055
+    },
+    {
+      "base": "wheel",
+      "added": "lidar",
+      "extended": "wheel+lidar",
+      "ate_base_m": 1.5036864759492026,
+      "ate_extended_m": 0.04444689099583934,
+      "gain_m": 1.4592395849533633
+    },
+    {
+      "base": "wheel",
+      "added": "camera",
+      "extended": "wheel+camera",
+      "ate_base_m": 1.5036864759492026,
+      "ate_extended_m": 0.10498013413376271,
+      "gain_m": 1.39870634181544
+    },
+    {
+      "base": "wheel+lidar",
+      "added": "imu",
+      "extended": "wheel+imu+lidar",
+      "ate_base_m": 0.04444689099583934,
+      "ate_extended_m": 0.038060586552800105,
+      "gain_m": 0.006386304443039233
+    },
+    {
+      "base": "wheel+lidar",
+      "added": "camera",
+      "extended": "wheel+lidar+camera",
+      "ate_base_m": 0.04444689099583934,
+      "ate_extended_m": 0.168577754992892,
+      "gain_m": -0.12413086399705264
+    },
+    {
+      "base": "wheel+camera",
+      "added": "imu",
+      "extended": "wheel+imu+camera",
+      "ate_base_m": 0.10498013413376271,
+      "ate_extended_m": 0.07229278879689024,
+      "gain_m": 0.03268734533687247
+    },
+    {
+      "base": "wheel+camera",
+      "added": "lidar",
+      "extended": "wheel+lidar+camera",
+      "ate_base_m": 0.10498013413376271,
+      "ate_extended_m": 0.168577754992892,
+      "gain_m": -0.06359762085912928
+    },
+    {
+      "base": "wheel+lidar+camera",
+      "added": "imu",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.168577754992892,
+      "ate_extended_m": 0.09564509893843552,
+      "gain_m": 0.07293265605445647
+    },
+    {
+      "base": "imu+lidar",
+      "added": "wheel",
+      "extended": "wheel+imu+lidar",
+      "ate_base_m": 0.03522351460217855,
+      "ate_extended_m": 0.038060586552800105,
+      "gain_m": -0.002837071950621557
+    },
+    {
+      "base": "imu+lidar",
+      "added": "camera",
+      "extended": "imu+lidar+camera",
+      "ate_base_m": 0.03522351460217855,
+      "ate_extended_m": 0.09452747615818734,
+      "gain_m": -0.05930396155600879
+    },
+    {
+      "base": "imu+camera",
+      "added": "wheel",
+      "extended": "wheel+imu+camera",
+      "ate_base_m": 0.09832938108462479,
+      "ate_extended_m": 0.07229278879689024,
+      "gain_m": 0.026036592287734542
+    },
+    {
+      "base": "imu+camera",
+      "added": "lidar",
+      "extended": "imu+lidar+camera",
+      "ate_base_m": 0.09832938108462479,
+      "ate_extended_m": 0.09452747615818734,
+      "gain_m": 0.0038019049264374494
+    },
+    {
+      "base": "imu+lidar+camera",
+      "added": "wheel",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.09452747615818734,
+      "ate_extended_m": 0.09564509893843552,
+      "gain_m": -0.0011176227802481842
+    },
+    {
+      "base": "wheel+imu+lidar",
+      "added": "camera",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.038060586552800105,
+      "ate_extended_m": 0.09564509893843552,
+      "gain_m": -0.05758451238563542
+    },
+    {
+      "base": "wheel+imu+camera",
+      "added": "lidar",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.07229278879689024,
+      "ate_extended_m": 0.09564509893843552,
+      "gain_m": -0.023352310141545277
+    },
+    {
+      "base": "wheel",
+      "added": "lidar",
+      "extended": "wheel+lidar",
+      "ate_base_m": 0.945187024999758,
+      "ate_extended_m": 0.03734203335523687,
+      "gain_m": 0.9078449916445211
+    },
+    {
+      "base": "wheel",
+      "added": "camera",
+      "extended": "wheel+camera",
+      "ate_base_m": 0.945187024999758,
+      "ate_extended_m": 0.08416033795226198,
+      "gain_m": 0.8610266870474961
+    },
+    {
+      "base": "wheel+lidar",
+      "added": "imu",
+      "extended": "wheel+imu+lidar",
+      "ate_base_m": 0.03734203335523687,
+      "ate_extended_m": 0.04243477877946233,
+      "gain_m": -0.005092745424225456
+    },
+    {
+      "base": "wheel+lidar",
+      "added": "camera",
+      "extended": "wheel+lidar+camera",
+      "ate_base_m": 0.03734203335523687,
+      "ate_extended_m": 0.07243820510459845,
+      "gain_m": -0.035096171749361575
+    },
+    {
+      "base": "wheel+camera",
+      "added": "imu",
+      "extended": "wheel+imu+camera",
+      "ate_base_m": 0.08416033795226198,
+      "ate_extended_m": 0.06408289623131122,
+      "gain_m": 0.02007744172095076
+    },
+    {
+      "base": "wheel+camera",
+      "added": "lidar",
+      "extended": "wheel+lidar+camera",
+      "ate_base_m": 0.08416033795226198,
+      "ate_extended_m": 0.07243820510459845,
+      "gain_m": 0.011722132847663533
+    },
+    {
+      "base": "wheel+lidar+camera",
+      "added": "imu",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.07243820510459845,
+      "ate_extended_m": 0.09478708687299404,
+      "gain_m": -0.022348881768395598
+    },
+    {
+      "base": "imu+lidar",
+      "added": "wheel",
+      "extended": "wheel+imu+lidar",
+      "ate_base_m": 0.052041974123752686,
+      "ate_extended_m": 0.04243477877946233,
+      "gain_m": 0.009607195344290359
+    },
+    {
+      "base": "imu+lidar",
+      "added": "camera",
+      "extended": "imu+lidar+camera",
+      "ate_base_m": 0.052041974123752686,
+      "ate_extended_m": 0.1066473838203605,
+      "gain_m": -0.054605409696607814
+    },
+    {
+      "base": "imu+camera",
+      "added": "wheel",
+      "extended": "wheel+imu+camera",
+      "ate_base_m": 0.07201562552048484,
+      "ate_extended_m": 0.06408289623131122,
+      "gain_m": 0.007932729289173615
+    },
+    {
+      "base": "imu+camera",
+      "added": "lidar",
+      "extended": "imu+lidar+camera",
+      "ate_base_m": 0.07201562552048484,
+      "ate_extended_m": 0.1066473838203605,
+      "gain_m": -0.034631758299875665
+    },
+    {
+      "base": "imu+lidar+camera",
+      "added": "wheel",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.1066473838203605,
+      "ate_extended_m": 0.09478708687299404,
+      "gain_m": 0.011860296947366455
+    },
+    {
+      "base": "wheel+imu+lidar",
+      "added": "camera",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.04243477877946233,
+      "ate_extended_m": 0.09478708687299404,
+      "gain_m": -0.05235230809353172
+    },
+    {
+      "base": "wheel+imu+camera",
+      "added": "lidar",
+      "extended": "wheel+imu+lidar+camera",
+      "ate_base_m": 0.06408289623131122,
+      "ate_extended_m": 0.09478708687299404,
+      "gain_m": -0.030704190641682824
+    }
+  ]
+}

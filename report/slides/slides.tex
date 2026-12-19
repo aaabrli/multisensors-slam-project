@@ -557,6 +557,34 @@
 \end{frame}
 
 % ---------------------------------------------------------------
+\begin{frame}{传感器边际增益矩阵（P1）：10 组组合 $\times$ 3 个种子}
+  \begin{block}{融合线 \code{track\_fusion/}：轮速 / IMU / 激光 / 相机当可开关模块，装进同一个二维 EKF}
+    \scriptsize
+    \begin{tabular}{lrrr}
+      \toprule
+      组合 & ATE 均值 [m] & RPE 均值 [m] & 地图 RMS [m] \\
+      \midrule
+      wheel & 1.0719 & 0.0159 & --- \\
+      wheel+lidar & 0.0450 & 0.0146 & 0.0408 \\
+      wheel+camera & 0.1262 & 0.0225 & 0.1200 \\
+      wheel+lidar+camera & 0.1589 & 0.0146 & 0.1759 \\
+      imu+lidar & 0.0415 & 0.0138 & 0.0416 \\
+      wheel+imu+lidar & \textbf{0.0389} & 0.0121 & 0.0399 \\
+      wheel+imu+lidar+camera & 0.1228 & \textbf{0.0114} & 0.1331 \\
+      \bottomrule
+    \end{tabular}
+  \end{block}
+  \vspace{-1mm}
+  \begin{block}{读法}
+    \begin{itemize}\scriptsize
+      \item 激光最有效：只加它 ATE 从 1.0719 降到 0.0450 m（$+1.03$ m）；相机单独加也有帮助（$+0.95$ m），但差一个量级。
+      \item \textbf{两个外部观测互相抵消}：激光单独 0.0450 m、相机单独 0.1262 m，两个都加反而 0.1589 m；相机压低 RPE（0.0159 $\to$ 0.0114），却把地图 RMS 从 0.036--0.062 m 拉到 0.11--0.18 m。
+      \item IMU 在激光够用之后只剩 $+0.006$ m 的 ATE 增益，它买的是 RPE；完整表格见第 8.6 节。
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+% ---------------------------------------------------------------
 \begin{frame}{结论与后续}
   \begin{block}{结论}
     \begin{itemize}\small

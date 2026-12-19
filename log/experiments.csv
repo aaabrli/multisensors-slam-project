@@ -32,3 +32,33 @@
 2026-12-19,E8-a-ekf-nn,semi_viral_eee03,0,0.0210952,0.0149168,0.0386882,13.1412,mode=ekf; method=nn; sensors=wheel+lidar; landmarks=22; match=15; promoted=22; init_sigma_xy=0.02
 2026-12-19,E8-b-visual-ba-loop,semi_viral_eee03,0,12.9759,0.216161,nan,6.06098,半仿真：真实轨迹 + 平台模型传感器；BA=1; loop=1
 2026-12-19,E8-c-tight-vio,semi_viral_eee03,0,11.4515,0.376688,nan,10.8334,半仿真：真实轨迹 + 平台模型传感器；imu_stride=1; bias=0; loop=1
+2026-12-19,P1-wheel-s0,loop_seed0,0,0.766718,0.0159882,nan,0.224851,融合线边际增益矩阵; sensors=wheel; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+lidar-s0,loop_seed0,0,0.0531522,0.0155361,0.0617321,1.85082,融合线边际增益矩阵; sensors=wheel+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+camera-s0,loop_seed0,0,0.189376,0.0211396,0.220182,1.60596,融合线边际增益矩阵; sensors=wheel+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+lidar+camera-s0,loop_seed0,0,0.235748,0.0155222,0.264224,3.19206,融合线边际增益矩阵; sensors=wheel+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+lidar-s0,loop_seed0,0,0.0372648,0.0133896,0.0357843,5.99569,融合线边际增益矩阵; sensors=imu+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+camera-s0,loop_seed0,0,0.234858,0.0315155,0.240923,6.14346,融合线边际增益矩阵; sensors=imu+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+lidar+camera-s0,loop_seed0,0,0.184286,0.0125747,0.201321,7.98661,融合线边际增益矩阵; sensors=imu+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+lidar-s0,loop_seed0,0,0.0361729,0.0119933,0.0367606,6.4805,融合线边际增益矩阵; sensors=wheel+imu+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+camera-s0,loop_seed0,0,0.232322,0.0214312,0.244006,6.21936,融合线边际增益矩阵; sensors=wheel+imu+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+lidar+camera-s0,loop_seed0,0,0.178068,0.0112377,0.195198,8.60302,融合线边际增益矩阵; sensors=wheel+imu+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel-s1,loop_seed1,1,1.50369,0.016043,nan,0.22134,融合线边际增益矩阵; sensors=wheel; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+lidar-s1,loop_seed1,1,0.0444469,0.0142834,0.0337211,2.58933,融合线边际增益矩阵; sensors=wheel+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+camera-s1,loop_seed1,1,0.10498,0.0227245,0.055506,2.33052,融合线边际增益矩阵; sensors=wheel+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+lidar+camera-s1,loop_seed1,1,0.168578,0.0135622,0.187428,4.51512,融合线边际增益矩阵; sensors=wheel+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+lidar-s1,loop_seed1,1,0.0352235,0.0141302,0.0408821,6.29635,融合线边际增益矩阵; sensors=imu+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+camera-s1,loop_seed1,1,0.0983294,0.0328981,0.045022,5.76543,融合线边际增益矩阵; sensors=imu+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+lidar+camera-s1,loop_seed1,1,0.0945275,0.0112756,0.104979,8.34981,融合线边际增益矩阵; sensors=imu+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+lidar-s1,loop_seed1,1,0.0380606,0.0122685,0.0450262,6.33445,融合线边际增益矩阵; sensors=wheel+imu+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+camera-s1,loop_seed1,1,0.0722928,0.0221529,0.0474072,6.31682,融合线边际增益矩阵; sensors=wheel+imu+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+lidar+camera-s1,loop_seed1,1,0.0956451,0.0102986,0.105335,8.94612,融合线边际增益矩阵; sensors=wheel+imu+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel-s2,loop_seed2,2,0.945187,0.015592,nan,0.333877,融合线边际增益矩阵; sensors=wheel; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+lidar-s2,loop_seed2,2,0.037342,0.0138661,0.0270414,2.68686,融合线边际增益矩阵; sensors=wheel+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+camera-s2,loop_seed2,2,0.0841603,0.0236373,0.0842526,2.60336,融合线边际增益矩阵; sensors=wheel+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+lidar+camera-s2,loop_seed2,2,0.0724382,0.0146079,0.0760223,5.01931,融合线边际增益矩阵; sensors=wheel+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+lidar-s2,loop_seed2,2,0.052042,0.0138774,0.0481291,5.85084,融合线边际增益矩阵; sensors=imu+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+camera-s2,loop_seed2,2,0.0720156,0.0286038,0.0411927,5.68143,融合线边际增益矩阵; sensors=imu+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-imu+lidar+camera-s2,loop_seed2,2,0.106647,0.0133542,0.113064,7.74523,融合线边际增益矩阵; sensors=imu+lidar+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+lidar-s2,loop_seed2,2,0.0424348,0.0121523,0.0380339,6.03161,融合线边际增益矩阵; sensors=wheel+imu+lidar; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+camera-s2,loop_seed2,2,0.0640829,0.0222695,0.0496691,5.73154,融合线边际增益矩阵; sensors=wheel+imu+camera; 路标 id 来自仿真真值; gate=25
+2026-12-19,P1-wheel+imu+lidar+camera-s2,loop_seed2,2,0.0947871,0.0127243,0.0988022,7.86184,融合线边际增益矩阵; sensors=wheel+imu+lidar+camera; 路标 id 来自仿真真值; gate=25

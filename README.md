@@ -3,7 +3,7 @@
 三人共用一套仿真与评估，各自按一种传感器写估计器：激光 / 视觉 / 视觉惯性。
 
 - 共享层：`platform/slam_platform/`（仿真、TUM、ATE/RPE）
-- 估计器：`track_lidar/` · `track_visual/` · `track_vio/`（自行建立，勿改平台接口）
+- 估计器：`track_lidar/` · `track_visual/` · `track_vio/` · `track_fusion/`（自行建立，勿改平台接口）
 - 主数据：仓库已内置 `data/loop_seed0`，克隆即可跑
 
 <p align="center">
@@ -17,6 +17,7 @@
 | A | `track_lidar/` | 轮速 + 2D 激光 | EKF-SLAM | JCBB + 回环 |
 | B | `track_visual/` | 单目相机 | 前端 + 局部 BA | BA + 位姿图回环 |
 | C | `track_vio/` | IMU + 相机 | 预积分 + 紧耦合 | 纯视觉 vs VIO 对照 |
+| 融合 | `track_fusion/` | 轮速 / IMU / 激光 / 相机（可开关） | 二维 EKF-SLAM | P1 传感器边际增益矩阵 |
 
 细则：[docs/00](docs/00_SLAM大作业_总体方案与分工.md) · [docs/03 任务书](docs/03_SLAM大作业_任务书.md)
 
@@ -27,6 +28,7 @@
 | A | 轮速 + 2D 激光 EKF-SLAM | 0.022446 | 0.014975 | [ch5](report/ch5_a_lidar.md) |
 | B | 单目 + 局部 BA + 位姿图回环 | 1.731220 | 0.173194 | [ch6](report/ch6_b_visual.md) |
 | C | 相机 + IMU 紧耦合（自主回环） | 0.166965 | 0.009616 | [ch7](report/ch7_c_vio.md) |
+| 融合 | 多传感器组合（P1，10 组 × 3 种子，最好一组） | 0.0389 | 0.0121 | [ch8 §8.6](report/ch8_evaluation.md) |
 
 三人同一套数据、同一个评估函数的总表与消融、独立交叉复核、已知偏差见
 [ch8 统一评估](report/ch8_evaluation.md)。原始数字：各线 `track_*/experiments.csv`，
@@ -116,7 +118,8 @@ SLAM_Project/
   track_lidar/         A：EKF-SLAM、JCBB、位姿图回环、实验脚本
   track_visual/        B：视觉前端、局部 BA、位姿图回环
   track_vio/           C：预积分、紧耦合 VIO、回环策略
-  report/              三人章节（ch5–ch8）与 figures/
+  track_fusion/        融合：可开关的多传感器 EKF、P1 边际增益矩阵
+  report/              章节（ch5–ch9）与 figures/
   log/                 三人汇总 experiments.csv
   tools/verify/        独立交叉复核脚本
 ```
@@ -133,6 +136,8 @@ SLAM_Project/
 公开对照是 NTU VIRAL `eee_03`：**A 线已出数字（1507 帧，对齐后 ATE 2.363 m、1 s 位移 RPE 0.158 m），B/C 的平面假设在这条三维序列上不适用**，见 [report/ch9_ntuviral.md](report/ch9_ntuviral.md)。下载与目录约定见 [docs/07](docs/07_公开数据集选型与计划调整.md) 与 [data/ntu_viral/README.md](data/ntu_viral/README.md)。
 
 另外有一条半仿真对照（E8）：轨迹取自 `eee_03` 的 Leica 真值，传感器事件由平台模型生成，三条线都能跑。A 0.021095 m、B 12.976 m、C 11.452 m；B、C 相对平台自己设计的无噪声序列（0.526 m / 0.00906 m）明显退化，退化的原因是轨迹的转向量而不是数据集。序列与解释见 [data/semi_viral_eee03/README.md](data/semi_viral_eee03/README.md) 与 [report/ch9_ntuviral.md](report/ch9_ntuviral.md) 第 9.7 节。
+
+还有一条融合线（P1 传感器边际增益）：`track_fusion/` 把轮速、IMU、激光、相机当可开关模块放进同一个二维 EKF，10 组组合 × 3 个种子。最好的组合是「轮速 + IMU + 激光」0.0389 m；**激光与相机同时用反而比各自单独用差**（0.0450 / 0.1262 → 0.1589 m），因为相机的深度来自地面平面模型。表格见 [report/ch8_evaluation.md](report/ch8_evaluation.md) 第 8.6 节与 [track_fusion/README.md](track_fusion/README.md)。
 
 ## 约定（摘要）
 

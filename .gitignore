@@ -36,3 +36,8 @@ report/slides/*.toc
 report/slides/*.vrb
 report/slides/*.xdv
 report/slides/*.synctex.gz
+
+# 多种子实验的附加仿真序列由平台 generate_sequence 现生成（确定性），不入库；
+# 重新生成：py -3 -B -m track_fusion.experiments.combinations --seeds 0,1,2
+data/loop_seed1/
+data/loop_seed2/
