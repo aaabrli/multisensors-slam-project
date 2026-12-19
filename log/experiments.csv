@@ -29,3 +29,6 @@
 2026-12-19,E1-ekf-ideal,loop_seed0_ideal,0,2.97084e-12,4.20378e-13,4.10076e-12,30.8651,mode=ekf; method=nn; sensors=wheel+lidar; landmarks=24; match=24; promoted=24; init_sigma_xy=0.02
 2026-12-19,E1-odom-ideal,loop_seed0_ideal,0,3.26731e-13,1.59214e-14,nan,0.0728539,mode=odom; method=jcbb; sensors=wheel+lidar; landmarks=0; match=0; promoted=0; init_sigma_xy=0.02
 2026-12-19,E7-lio-horz,ntu_viral/eee_03,0,2.36294,0.158193,nan,185.8290,kind=horz; 体素平面 ICP; map_voxel=1.6; scan_voxel=0.2; 地图基座=滑窗10帧; 关联 1507/1507.0; 对齐后 ATE=2.3629; 对齐 t=3.596 m R=163.45°; 内点中位 7077; 残差均值 0.118 m; 地图 567 平面体素
+2026-12-19,E8-a-ekf-nn,semi_viral_eee03,0,0.0210952,0.0149168,0.0386882,13.1412,mode=ekf; method=nn; sensors=wheel+lidar; landmarks=22; match=15; promoted=22; init_sigma_xy=0.02
+2026-12-19,E8-b-visual-ba-loop,semi_viral_eee03,0,12.9759,0.216161,nan,6.06098,半仿真：真实轨迹 + 平台模型传感器；BA=1; loop=1
+2026-12-19,E8-c-tight-vio,semi_viral_eee03,0,11.4515,0.376688,nan,10.8334,半仿真：真实轨迹 + 平台模型传感器；imu_stride=1; bias=0; loop=1

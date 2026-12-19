@@ -1,0 +1,120 @@
+{
+  "format_version": 1,
+  "dataset": "semi_viral_eee03",
+  "seed": 0,
+  "noise": true,
+  "sensors": [
+    "imu",
+    "wheel_odom",
+    "lidar_rb",
+    "cam_px"
+  ],
+  "t0": 0.0,
+  "world_size_m": 23.512848061388144,
+  "n_loops": 2,
+  "landmark_z_m": 1.2,
+  "event_order": [
+    "imu",
+    "wheel_odom",
+    "lidar_rb",
+    "cam_px"
+  ],
+  "z_layout": {
+    "wheel_odom": [
+      "delta_s",
+      "delta_theta"
+    ],
+    "lidar_rb": [
+      "range",
+      "bearing"
+    ],
+    "cam_px": [
+      "u",
+      "v"
+    ],
+    "imu": [
+      "wx",
+      "wy",
+      "wz",
+      "ax",
+      "ay",
+      "az"
+    ]
+  },
+  "angle_index": {
+    "wheel_odom": [
+      1
+    ],
+    "lidar_rb": [
+      1
+    ],
+    "cam_px": [],
+    "imu": []
+  },
+  "assoc_sentinels": {
+    "clutter": -1,
+    "not_landmark": -2
+  },
+  "wheel": {
+    "rate_hz": 10.0,
+    "sigma_trans_m": 0.005,
+    "sigma_rot_rad": 0.002
+  },
+  "lidar": {
+    "rate_hz": 5.0,
+    "min_range_m": 0.2,
+    "max_range_m": 25.0,
+    "sigma_range_m": 0.05,
+    "sigma_bearing_rad": 0.01,
+    "clutter_prob": 0.2
+  },
+  "camera": {
+    "rate_hz": 10.0,
+    "width": 640,
+    "height": 480,
+    "fx": 300.0,
+    "fy": 300.0,
+    "cx": 320.0,
+    "cy": 240.0,
+    "max_range_m": 25.0,
+    "sigma_px": 1.0,
+    "t_bc_m": [
+      0.1,
+      0.0,
+      0.5
+    ],
+    "R_bc": [
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    ]
+  },
+  "imu": {
+    "rate_hz": 100.0,
+    "sigma_gyro": 0.005,
+    "sigma_acc": 0.05,
+    "g": 9.81
+  },
+  "source": {
+    "kind": "semi_simulation",
+    "trajectory": "data/ntu_viral/eee_03/gt.tum",
+    "trajectory_sha256": "b111490c4b6d62472fdf39a58142696ac97095c90e830cd32cc2d0440cec8587",
+    "note": "轨迹来自公开数据集，传感器事件由平台模型生成，不是公开数据集对照",
+    "landmark_layout": "corridor grid spacing=8.0 m, distance=2.5-10.0 m",
+    "smooth_sigma_samples": 20.0,
+    "heading_window_m": 0.6,
+    "heading_coverage": 0.5
+  }
+}

@@ -111,6 +111,7 @@ SLAM_Project/
     loop_seed0/        主仿真（有噪声）
     loop_seed0_ideal/  无噪声对照
     ntu_viral/         公开对照说明（免登录镜像，本机下载）
+    semi_viral_eee03/  半仿真序列（真实轨迹 + 平台模型传感器）
   scripts/             重生成仿真 / 公开数据真值转 TUM
   track_lidar/         A：EKF-SLAM、JCBB、位姿图回环、实验脚本
   track_visual/        B：视觉前端、局部 BA、位姿图回环
@@ -130,6 +131,8 @@ SLAM_Project/
 
 三人比误差时读同一份 `loop_seed0`，不要各自再生成一份。  
 公开对照是 NTU VIRAL `eee_03`：**A 线已出数字（1507 帧，对齐后 ATE 2.363 m、1 s 位移 RPE 0.158 m），B/C 的平面假设在这条三维序列上不适用**，见 [report/ch9_ntuviral.md](report/ch9_ntuviral.md)。下载与目录约定见 [docs/07](docs/07_公开数据集选型与计划调整.md) 与 [data/ntu_viral/README.md](data/ntu_viral/README.md)。
+
+另外有一条半仿真对照（E8）：轨迹取自 `eee_03` 的 Leica 真值，传感器事件由平台模型生成，三条线都能跑。A 0.021095 m、B 12.976 m、C 11.452 m；B、C 相对平台自己设计的无噪声序列（0.526 m / 0.00906 m）明显退化，退化的原因是轨迹的转向量而不是数据集。序列与解释见 [data/semi_viral_eee03/README.md](data/semi_viral_eee03/README.md) 与 [report/ch9_ntuviral.md](report/ch9_ntuviral.md) 第 9.7 节。
 
 ## 约定（摘要）
 
