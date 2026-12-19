@@ -1,0 +1,583 @@
+% !TeX program = xelatex
+% 编译：latexmk -xelatex slides.tex   或   xelatex slides.tex（跑两遍）
+\documentclass[aspectratio=169,11pt,fontset=windows]{ctexbeamer}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\graphicspath{{../figures/}}
+
+% ---------- 配色与外观 ----------
+\definecolor{deepblue}{HTML}{12456B}
+\definecolor{midblue}{HTML}{2E75B6}
+\definecolor{accentred}{HTML}{C0504D}
+\definecolor{lightgray}{HTML}{F2F2F2}
+\definecolor{deepgreen}{HTML}{2E7D5B}
+
+\setbeamercolor{structure}{fg=midblue}
+\setbeamercolor{frametitle}{bg=deepblue,fg=white}
+\setbeamercolor{title}{fg=deepblue}
+\setbeamercolor{subtitle}{fg=midblue}
+\setbeamercolor{itemize item}{fg=midblue}
+\setbeamercolor{itemize subitem}{fg=midblue}
+\setbeamercolor{block title}{bg=midblue,fg=white}
+\setbeamercolor{block body}{bg=lightgray}
+\setbeamercolor{alerted text}{fg=accentred}
+
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setbeamerfont{subtitle}{size=\large}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{\textendash}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.6ex,dp=1.1ex,leftskip=.35cm]{frametitle}%
+    \insertframetitle%
+  \end{beamercolorbox}}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\red}[1]{\textcolor{accentred}{#1}}
+\newcommand{\green}[1]{\textcolor{deepgreen}{#1}}
+% 只在超宽时缩小，不放大（否则窄表会被拉到全宽、高度跟着变高）
+\newcommand{\fitw}[1]{%
+  \setbox0=\hbox{#1}%
+  \ifdim\wd0>\textwidth\resizebox{\textwidth}{!}{\usebox0}\else\usebox0\fi}
+
+% ---------- 标题信息 ----------
+\title{多传感器 SLAM 仿真平台与三条实现路线}
+\subtitle{轮速 + 二维激光 \quad/\quad 单目视觉 \quad/\quad 相机 + IMU}
+\author{A 线、B 线、C 线三人小组}
+\date{2026 年 12 月 19 日}
+
+\begin{document}
+
+% ================= 封面 =================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ================= 提纲 =================
+\begin{frame}{汇报提纲}
+  \tableofcontents
+\end{frame}
+
+\section{项目与平台}
+
+% ---------------------------------------------------------------
+\begin{frame}{项目目标与分工}
+  \begin{block}{一句话目标}
+    搭一套可复现的多传感器 SLAM 仿真平台，三条独立估计器路线共用它，结果放在同一张表里比较。
+  \end{block}
+  \vspace{1mm}
+  \begin{center}\small
+  \begin{tabular}{@{}p{1.0cm}p{3.0cm}p{4.2cm}p{3.6cm}@{}}
+    \toprule
+    \textbf{方向} & \textbf{传感器输入} & \textbf{方法} & \textbf{主要扩展} \\
+    \midrule
+    A & 轮速里程计 + 二维激光 & EKF-SLAM：预测、马氏门限更新、地标增广 & 联合相容关联（JCBB）、位姿图回环、一致性检验 \\
+    \addlinespace
+    B & 单目相机 & 前端跟踪 + 局部 BA & 位姿图回环 \\
+    \addlinespace
+    C & 相机 + IMU & 紧耦合 VIO（预积分 + 视觉 BA） & 帧间惯性传播、自主回环检测 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 交付物：\code{track\_*/} 可运行估计器、\code{est.tum}、\code{experiments.csv}、\code{report/ch*.md}。
+    \item 红线：三条线必须用同一序列、同一个 \code{evaluate}，结果进同一张表。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{仿真平台：场景与传感器}
+  场景：50 m 正方形场地，24 个固定路标（高度 1.2 m），真值两圈圆角矩形、1 m/s、总转弯 $4\pi$。
+  真值闭式积分、无随机数；随机种子只改变观测噪声。
+  \vspace{1mm}
+  \begin{center}\scriptsize
+  \fitw{%
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{传感器} & \textbf{频率} & \textbf{量测} & \textbf{噪声与量程} \\
+    \midrule
+    \code{imu} & 100 Hz & $[\omega_x,\omega_y,\omega_z,a_x,a_y,a_z]$ & $\sigma_\omega=0.005$ rad/s，$\sigma_a=0.05$ m/s$^2$，$g=9.81$ \\
+    \code{wheel\_odom} & 10 Hz & $[\Delta s,\Delta\theta]$ & $\sigma_s=0.005$ m，$\sigma_\theta=0.002$ rad \\
+    \code{lidar\_rb} & 5 Hz & $[r,\varphi]$ & $\sigma_r=0.05$ m，$\sigma_\varphi=0.01$ rad，0.2--25 m，每扫描 20\% 一条杂波 \\
+    \code{cam\_px} & 10 Hz & $[u,v]$ & 640$\times$480，$f_x=f_y=300$，$\sigma=1$ px，最远 25 m \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 事件是 $(t,\ \text{sensor},\ z)$ 列表，同一时刻按 IMU、轮速、激光、相机的顺序排列。
+    \item 激光每帧对每个可见路标发一条距离--方位量测（路标级量测，不是整帧点云）。
+    \item 关联真值单独存 \code{associations.npz}，估计器禁止读取。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{统一评估口径}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{只有一个评估函数}
+        \code{evaluate\_poses}：世界系直接比较，\red{不做轨迹对齐}。
+        \begin{itemize}\small
+          \item ATE：位置差均方根；
+          \item RPE：1 s 间隔的机体位移差均方根；
+          \item 地图误差：要求估计与真值行序一致，否则不报。
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{四条红线}
+        \begin{itemize}\small
+          \item 不改平台返回值去迁就算法；
+          \item 估计器里不读关联真值；
+          \item 不为降 ATE 做轨迹对齐；
+          \item 不写死焦距、噪声与重力。
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{1mm}
+  \begin{alertblock}{采样口径（比较前必须先对齐）}
+    B、C 的轨迹固定 10 Hz 导出（1857 行，间隔 0.1 s）；A 的轨迹在“改变状态的传感器事件时刻”导出
+    （轮速 10 Hz 与激光 5 Hz 的并集，1856 行）。三条线都与 100 Hz 连续真值比较，因此都带一个
+    $\le 0.05$ s 的保持滞后；早期 A 线按“每个事件时刻都记一行”（含 100 Hz IMU，18560 行）导出，
+    无噪声序列上也会多出 0.053 m 的 ATE。
+  \end{alertblock}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{平台自检（9 项单元测试全部通过）}
+  \begin{itemize}
+    \item 同一随机种子两次生成，事件与真值逐位相同（可复现）。
+    \item 真值自评：ATE、RPE、地图误差都为 0。
+    \item 无噪声序列上只积分轮速，可复现真值；A 线实测 ATE $3.27\times10^{-13}$ m。
+    \item 删掉 \code{associations.npz} 后 \code{load\_sequence} 仍能读——估计器无从偷看真值关联。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{block}{运行方式（README 的写法）}
+    \code{cd platform \&\& py -3 -m unittest test\_platform} \quad$\to$\quad 9 项通过
+  \end{block}
+  \begin{itemize}\small
+    \item 注意：从仓库根目录跑 \code{py -3 -m unittest platform.test\_platform} 会失败——
+      \code{platform/} 没有 \code{\_\_init\_\_.py}，模块名被标准库的 \code{platform.py} 抢占，
+      报 \code{AttributeError: module 'platform' has no attribute 'test\_platform'}。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{总体架构}
+  \begin{center}
+  \begin{tikzpicture}[
+      box/.style={draw=deepblue,thick,rounded corners=2pt,align=center,
+                  font=\scriptsize,inner sep=3.5pt,minimum height=9mm,fill=lightgray},
+      src/.style={box,fill=white},
+      arrow/.style={-{Latex[length=2mm]},thick,draw=deepblue}]
+    \node[src] (plat) at (0,0) {平台\\ \code{generate\_sequence}\\ 事件 + 真值 + 关联真值};
+    \node[box] (a) at (4.0,1.7) {A 线：轮速 + 激光\\ EKF-SLAM / JCBB / 回环};
+    \node[box] (b) at (4.0,0)   {B 线：单目\\ 前端 + 局部 BA + 回环};
+    \node[box] (c) at (4.0,-1.7) {C 线：相机 + IMU\\ 紧耦合 VIO + 自主回环};
+    \node[box] (ev) at (8.3,0) {\code{est.tum}\\ 统一 \code{evaluate}\\ ATE / RPE / 地图};
+    \node[src] (rep) at (8.3,-2.6) {\code{log/experiments.csv}\\ \code{report/ch*.md} + 图};
+    \node[src] (ver) at (1.6,-3.0) {\code{tools/verify/}：独立复核脚本\\ 不依赖被复核的实现};
+    \draw[arrow] (plat) -- (a);
+    \draw[arrow] (plat) -- (b);
+    \draw[arrow] (plat) -- (c);
+    \draw[arrow] (a) -- (ev);
+    \draw[arrow] (b) -- (ev);
+    \draw[arrow] (c) -- (ev);
+    \draw[arrow] (ev) -- (rep);
+    \draw[arrow, dashed] (ver) -- (ev);
+  \end{tikzpicture}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 平台是单一真相源：语义冻结、接口版本 1，三条线只调用、不修改。
+    \item 复核脚本走旁路：用自己的实现重算关键量，与平台/估计器的结果对照。
+  \end{itemize}
+\end{frame}
+
+\section{三条线的做法}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线：EKF-SLAM 的预测与更新}
+  状态 $x=[p_x,p_y,\theta,m_1,\dots,m_N]^\top$：前三个是机体位姿，其余是路标坐标。
+  \vspace{-1mm}
+  \begin{block}{预测（每条轮速，圆弧闭式）}
+    \vspace{-1mm}
+    \[
+      p' = p + \frac{\Delta s}{\Delta\theta}\big[\sin(\theta+\Delta\theta)-\sin\theta,\
+      \cos\theta-\cos(\theta+\Delta\theta)\big]^\top,\qquad \theta'=\theta+\Delta\theta
+    \]
+    协方差按雅可比传播，路标块不变；$\Delta\theta\to0$ 时退化为直线前进。
+  \end{block}
+  \begin{block}{更新（每条激光量测）}
+    \vspace{-1mm}
+    \[
+      (\Delta_x,\Delta_y)=(m_x-p_x,\ m_y-p_y),\qquad
+      h(x,m)=\big[\sqrt{\Delta_x^2+\Delta_y^2},\ \operatorname{atan2}(\Delta_y,\Delta_x)-\theta\big]^\top
+    \]
+    \[
+      R=\operatorname{diag}(\sigma_r^2,\ \sigma_\varphi^2),\qquad
+      S=HJH^\top+R,\qquad K=PH^\top S^{-1}
+    \]
+    门限 $\chi^2_{2,\,0.99}=9.21$；角度分量先折到 $(-\pi,\pi]$ 再算新息；$J$ 为雅可比，用 Joseph 形式更新以保持正定。
+    地标两次确认：首次只进 pending、第二次再增广进状态（抑制 20\% 概率的杂波）；每 5 s 抬升一次协方差。
+  \end{block}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线：数据关联与回环}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{两种关联}
+        \begin{itemize}\small
+          \item \textbf{NN}：单门限 $\chi^2_{2,0.99}=9.21$，按马氏距离一对一贪心。
+          \item \textbf{JCBB}：联合相容分支搜索，先最大化配对数、再最小化联合马氏距离；
+            超分支上限整体降级为 NN（\code{jcbb->nn(limit)}）。
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \begin{block}{回环}
+        \begin{itemize}\small
+          \item 关键帧对共享的地标，用自身量测做二维相对位姿最小二乘（不用 EKF 地图，避免循环论证）。
+          \item 位姿图两种基座：EKF 解（软先验）与纯里程计解。
+          \item 回环边用 $\chi^2$ 检验剔除（60 条检出、56--60 条保留）。
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 事后关联评分：把估计地标 id 与真值 id 最近邻匹配后，用平台的 \code{score\_associations} 算精度/召回。
+    \item 地图误差只在行序一致时统计；不匹配的路标不计入，并在备注里写明口径。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{B 线：单目前端 + 局部 BA + 位姿图回环}
+  \begin{itemize}\small
+    \item 10 Hz 像素量测组帧 $\to$ 反投影到高度平面求米制尺度 $\to$ 45 px 一对一候选 + 加权 SE(2) 对齐。
+    \item 关键帧滑窗 0.5 s、至多 15 帧，固定首帧消除规范自由度，Schur 消元求解。
+    \item 位姿图回环：至少 4 个分布充足的共视点，近共线配置直接拒绝；有噪声序列收 6 条回环边（图代价 115.90 $\to$ 6.68）。
+    \item 失败案例：46.3--46.4 s 有 4 对误关联，最大位置误差 3.45 m；无噪声序列回环后 ATE 降低但 RPE 从 0.01653 升到 0.01705。
+  \end{itemize}
+  \vspace{1mm}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \includegraphics[width=\linewidth]{b_visual_trajectories.png}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \includegraphics[width=\linewidth]{b_visual_position_errors.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}[shrink=10]{C 线：紧耦合 VIO + 自主回环}
+  \begin{itemize}\small
+    \item 视觉 BA + 100 Hz 预积分 + 帧间惯性传播 + 自主回环（前端与 BA 复用 B 线）。
+  \end{itemize}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \includegraphics[width=\linewidth]{c_e4_trajectories.png}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \begin{block}{关键对照}
+        \begin{itemize}\scriptsize
+          \item 视觉 BA（无惯性）2.2801 m；
+          \item 纯 IMU 积分 2.9153 m；
+          \item 紧耦合主线 \green{0.1670 m}；
+          \item 固定回环 0.5746 m 比自主检测回环差 3.4 倍；
+          \item 帧间传播：中间帧 RPE 0.1127 $\to$ 0.0148 m；零偏在线估计。
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{结果}
+
+% ---------------------------------------------------------------
+\begin{frame}{三人主结果（\code{data/loop\_seed0}，种子 0）}
+  \begin{center}\small
+  \fitw{%
+  \begin{tabular}{@{}llcccl@{}}
+    \toprule
+    \textbf{方向} & \textbf{方法} & \textbf{ATE [m]} & \textbf{RPE [m]} & \textbf{地图误差 [m]} & \textbf{备注} \\
+    \midrule
+    A & 轮速 + 激光 EKF-SLAM（NN） & \textbf{0.022446} & 0.014975 & 0.021411 & 40 个路标，42.0 s \\
+    B & 单目 + 局部 BA + 位姿图回环 & 1.731220 & 0.173194 & -- & 4.35 s \\
+    C & 相机 + IMU 紧耦合（自主回环） & 0.166965 & 0.009616 & -- & 8.43 s \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \vspace{2mm}
+  \begin{itemize}\small
+    \item A 比 B 的 ATE 低 98.7\%，比 C 低 86.6\%。
+    \item 但这个比较\textbf{不能外推}：仿真里的激光每帧直接给出每个可见路标的距离与方位，是路标级量测；
+      单目只有 640$\times$480 像素，没有深度。
+    \item 结论只在这套仿真上成立；真实数据的点云配准与关联歧义都不在这里。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线主线的轨迹与误差}
+  \begin{columns}[T]
+    \begin{column}{0.40\textwidth}
+      \includegraphics[width=\linewidth]{a_trajectories.png}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \includegraphics[width=\linewidth]{a_position_errors.png}
+    \end{column}
+  \end{columns}
+  \vspace{1mm}
+  \begin{center}\small
+    左：纯轮速积分、EKF-SLAM（NN）与加回环三条轨迹和真值；右：位置误差随时间变化。
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线消融：E1 基线与回环}
+  \begin{center}\small
+  \fitw{%
+  \begin{tabular}{@{}llcccc@{}}
+    \toprule
+    \textbf{序列} & \textbf{变体} & \textbf{ATE [m]} & \textbf{RPE [m]} & \textbf{地图误差 [m]} & \textbf{耗时 [s]} \\
+    \midrule
+    loop\_seed0 & 纯轮速积分 & 0.764857 & 0.0159994 & -- & 0.04 \\
+    loop\_seed0 & EKF-SLAM（NN） & \textbf{0.0224456} & 0.0149755 & 0.0214114 & 42.0 \\
+    loop\_seed0 & EKF-SLAM + 回环（EKF 基座） & 0.0314072 & 0.0321027 & 0.0214114 & 54.7 \\
+    loop\_seed0 & 纯里程计基座 + 回环 & 0.289715 & 0.0208586 & 0.0214114 & 79.5 \\
+    \midrule
+    loop\_seed0\_ideal & 纯轮速积分 & $3.27\times10^{-13}$ & $1.59\times10^{-14}$ & -- & 0.07 \\
+    loop\_seed0\_ideal & EKF-SLAM（NN） & $2.97\times10^{-12}$ & $4.20\times10^{-13}$ & $4.10\times10^{-12}$ & 30.9 \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 无噪声序列上两条线都到 $10^{-12}$ 量级，说明估计器本身没有系统性偏差。
+    \item 回环在 EKF 已经全局一致的序列上\textbf{没有增益}（0.0224 $\to$ 0.0314），只在纯里程计基座上有效（0.765 $\to$ 0.290）。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线消融：E2 数据关联（NN 与 JCBB）}
+  \begin{center}\scriptsize
+  \fitw{%
+  \begin{tabular}{@{}llcccccccc@{}}
+    \toprule
+    \textbf{序列} & \textbf{关联} & \textbf{ATE [m]} & \textbf{RPE [m]} & \textbf{地图误差 [m]} & \textbf{路标} & \textbf{匹配量测} & \textbf{精度 / 召回} & \textbf{NIS 均值} & \textbf{耗时 [s]} \\
+    \midrule
+    loop\_seed0 & NN & \textbf{0.0224456} & \textbf{0.0149755} & \textbf{0.0214114} & 40 & 17875 & 1.000 / 0.6975 & 1.7961 & 42.0 \\
+    loop\_seed0 & JCBB（depth=5） & 0.0524992 & 0.0169725 & 0.0625695 & 79 & 4657 & 1.000 / 0.1334 & 0.3717 & 186.8 \\
+    \midrule
+    前 20 s & NN & 0.0199 & 0.0120 & 0.0197 & -- & 1985 & -- & -- & 3.5 \\
+    前 20 s & JCBB depth=5 & 0.0318 & 0.0134 & 0.0881 & -- & 1985 & -- & -- & 11.4 \\
+    前 20 s & JCBB depth=8 & 0.0191 & 0.0149 & 0.0466 & -- & 1985 & -- & -- & 43.7 \\
+    前 20 s & JCBB depth=12 & 0.0262 & 0.0164 & 0.0350 & -- & 1985 & -- & -- & 137.1 \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \vspace{2mm}
+  \begin{itemize}\small
+    \item 全序列上 JCBB 与 NN \textbf{完全同值}：每帧联合配对上限默认 5 条，其余量测被判为拒绝。
+    \item 前 20 s 的扫描里只有 depth=5 真跑起来（depth=8/12 因分支上限降级），这一段 JCBB 反而比 NN 差。
+    \item 性能优化让 JCBB 快了 8.7 倍（114.4 s $\to$ 13.2 s，同一段 20 s），但没有换来精度——按负结果如实写。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线消融：E3 一致性（NIS 与 NEES）}
+  \begin{center}\scriptsize
+  \fitw{%
+  \begin{tabular}{@{}lcccccccc@{}}
+    \toprule
+    \textbf{变体} & \textbf{NIS 个数} & \textbf{NIS 均值} & \textbf{NIS 95\%} & \textbf{NEES 个数} & \textbf{NEES 均值} & \textbf{NEES 中位数} & \textbf{NEES 95\% 覆盖} & \textbf{NEES 99\% 覆盖} \\
+    \midrule
+    E1-ekf-nn & 17875 & 1.7961 & 0.9664 & 1856 & \green{1.3557} & 0.9032 & 0.9079 & 0.9639 \\
+    E2-ekf-jcbb & 4657 & 0.3717 & 0.9994 & 1856 & 5.7782 & 2.7534 & 0.7947 & 0.8513 \\
+    E1-graph-ekf & -- & -- & -- & 1856 & 2.8573 & 1.1978 & 0.8761 & 0.9332 \\
+    E1-graph-odom & -- & -- & -- & 1856 & 37.0309 & 28.7888 & 0.1767 & 0.2301 \\
+    E6-ekf-cam（失败） & 22959 & 1.5021 & 0.9713 & 1856 & \red{12619.9875} & 9201.8550 & 0.0016 & 0.0016 \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \begin{itemize}\scriptsize
+        \item NEES 期望等于状态维数 3；95\% 区间是 $[0.216,\ 9.348]$。
+        \item 主线（E1-ekf-nn）NEES 均值 1.36 偏乐观，95\% 覆盖率 0.9079 略低于 0.95。
+        \item E6 相机伪测量那一列的 NEES 均值 12620：一致性检验提前暴露了崩掉的配置。
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \includegraphics[width=\linewidth]{a_nees.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{A 线：回环边权重的敏感性（E1 扫描）}
+  \begin{center}\small
+  \fitw{%
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    \textbf{设置} & \textbf{ATE [m]} & \textbf{RPE [m]} & \textbf{回环边（保留/检出）} & \textbf{图代价 $\chi^2$} & \textbf{先验 $\chi^2$} \\
+    \midrule
+    纯 EKF（不回环） & 0.022446 & 0.014975 & -- & -- & -- \\
+    无回环边（有节点先验） & 0.022446 & 0.014975 & 0/0 & 0.0 & 0.0 \\
+    \code{loop\_sigma\_scale}=1 & 0.031407 & 0.032103 & 60/60 & 12978.0 $\to$ 252.4 & 213.3 \\
+    \code{loop\_sigma\_scale}=4 & 0.027566 & 0.024893 & 60/60 & 811.1 $\to$ 129.1 & 81.4 \\
+    \code{loop\_sigma\_scale}=16 & 0.024219 & 0.018325 & 60/60 & 50.7 $\to$ 29.1 & 8.7 \\
+    \code{loop\_sigma\_scale}=64 & \green{0.022521} & \green{0.014999} & 60/60 & 3.2 $\to$ 2.9 & 0.2 \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\small
+    \item 回环点噪声从 0.05 m 放到 3.2 m，ATE 单调回到 EKF 的量级：回环边越“硬”，越把节点从 EKF 解上拉开。
+    \item “无回环边但有节点先验”与纯 EKF 逐位相同——第三列的差别完全来自回环边，不是优化器本身。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{E6 传感器组合消融}
+  \begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+      \begin{center}\scriptsize
+      \fitw{%
+      \begin{tabular}{@{}llccc@{}}
+        \toprule
+        \textbf{传感器组合} & \textbf{方向} & \textbf{ATE [m]} & \textbf{RPE [m]} & \textbf{地图误差 [m]} \\
+        \midrule
+        仅轮速 & A & 0.764857 & 0.0159994 & -- \\
+        轮速 + 激光 & A & \green{0.0224456} & 0.0149755 & 0.0214114 \\
+        轮速 + 激光 + 相机 & A & \red{0.474463} & 0.0195647 & 0.399185 \\
+        轮速 + 激光 + 回环 & A & 0.0314072 & 0.0321027 & 0.0214114 \\
+        单目（B） & B & 5.06808 & 0.227625 & -- \\
+        单目 BA + 回环（B） & B & 1.73122 & 0.173194 & -- \\
+        相机 + IMU（C） & C & \green{0.166965} & \green{0.00961592} & -- \\
+        \bottomrule
+      \end{tabular}}
+      \end{center}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \includegraphics[width=\linewidth]{a_e6_sensors.png}
+    \end{column}
+  \end{columns}
+  \vspace{1mm}
+  \begin{itemize}\scriptsize
+    \item 相机伪测量进 EKF 后路标从 24 涨到 115、ATE 变差 21 倍：反投影到高度平面的方法在掠射角上把 1 px 噪声放大。
+    \item B 的单目在没有惯性时 ATE 5.07 m，加了紧耦合惯性降到 0.167 m——视觉与惯性的互补是这套数据上有增益的组合。
+  \end{itemize}
+\end{frame}
+
+\section{复核、失败与结论}
+
+% ---------------------------------------------------------------
+\begin{frame}{独立交叉复核}
+  \begin{center}\small
+  \fitw{%
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{脚本} & \textbf{复核对象} & \textbf{结果} \\
+    \midrule
+    \code{check\_a\_metrics.py} & 平台 \code{evaluate\_poses}（独立 NumPy 重算 ATE/RPE） & 差 ATE $1.25\times10^{-16}$、RPE $8.33\times10^{-17}$ \\
+    \code{check\_b\_ekf\_step.py} & EKF 单步（雅可比、信息形式后验、蒙特卡洛、跨 $\pm\pi$） & 三条独立路径全部通过 \\
+    \code{check\_a\_preintegration.py} & C 的预积分（常值角速度解析解） & 解析差 $2.28\times10^{-13}$，100 Hz 误差 $1.28\times10^{-6}$ \\
+    \code{check\_ba\_scipy.py}（C 提供） & 局部 BA 与 SciPy 最小二乘对照 & \red{未跑}：本机没有 SciPy \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+  \vspace{1mm}
+  \begin{itemize}\scriptsize
+    \item 观测函数与雅可比对平台做数值微分：与解析雅可比差 $6.31\times10^{-10}$。
+    \item 信息形式后验与估计器的 Joseph 形式：状态差 $7.09\times10^{-11}$、协方差差 $2.55\times10^{-11}$。
+    \item 蒙特卡洛（60 万样本）与卡尔曼解：均值差 $3.81\times10^{-4}$；先验 $\sigma$ 从 0.05 放到 0.40 m，
+      差距从 $6.20\times10^{-4}$ 增到 $4.19\times10^{-3}$——是线性化误差，不是代数错误。
+    \item 跨 $\pm\pi$ 的方位新息：未折角 $-6.2132$ rad，折角后 0.069997 rad，与平台口径差 0。
+    \item 未做：本机没有 \code{evo}，“A/B 联合 evo 对照”用上面的独立 NumPy 实现代替。
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{失败案例与已知偏差}
+  \begin{enumerate}\scriptsize
+    \item \textbf{采样口径}：B、C 固定 10 Hz，A 是事件时刻；三条线都有 $\le0.05$ s 保持滞后。
+      早期 A 线按每个事件时刻记录，凭空多出 0.05 m 级 ATE——比较前必须先对齐这一点。
+    \item \textbf{A 的相机列}：反投影到高度平面的伪测量在掠射角上放大 1 px 噪声，路标 24 $\to$ 115，
+      ATE 0.022 $\to$ 0.474 m。是观测模型的适用范围问题。
+    \item \textbf{A 的 JCBB}：联合相容关联在本序列上没有赢过单门限 NN（0.0224 $\to$ 0.0525），
+      原因是每帧联合配对上限 5 与分支上限降级。
+    \item \textbf{A 的回环}：在 EKF 已全局一致的序列上无增益，只在纯里程计基座上有效（0.765 $\to$ 0.290 m）。
+      B 的回环在无噪声序列上有效，在有噪声序列上只改 RPE 0.8\%。
+    \item \textbf{C 的固定回环}：比自主检测回环差 3.4 倍——回环的拒绝逻辑比约束本身更重要。
+    \item \textbf{与真实数据的距离}：路标是 24 个固定点、激光是路标级量测，没有点云配准与真实的数据关联歧义。
+      KITTI 只做了定性对照。
+  \end{enumerate}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{结论与后续}
+  \begin{block}{结论}
+    \begin{itemize}\small
+      \item 这套仿真里激光最好（0.0224 m），但它拿到的是路标级距离--方位，不能据此说激光 SLAM 一定更好。
+      \item 视觉单独用不够（5.07 m）；与惯性紧耦合后到 0.167 m，零偏估计与帧间传播是关键。
+      \item 回环不是“越多越好”：在已经全局一致的解上加硬约束会把轨迹拉坏，拒绝错误对应比约束本身更重要。
+      \item 一致性检验（NIS/NEES）能在结果变差之前指出崩掉的配置——E6 那一列就是例子。
+    \end{itemize}
+  \end{block}
+  \vspace{1mm}
+  \begin{block}{后续}
+    \begin{itemize}\small
+      \item 装 SciPy 与 \code{evo}，把两项没跑的交叉复核补上。
+      \item KITTI 00 只做定性对照（下载需要登录，整包 100.5 GB）。
+      \item 把激光换成完整点云、给关联加上真实歧义，再看 JCBB 与 NN 的差别。
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}[fragile]{复现命令}
+  \begin{verbatim}
+cd SLAM_Project
+
+cd platform && py -3 -m unittest test_platform && cd ..   # 9 tests
+py -3 -m unittest discover -s track_lidar/tests -t .      # 21 tests
+
+export OPENBLAS_NUM_THREADS=1
+py -3 -B -m track_lidar.run_slam --data data/loop_seed0 \
+      --mode ekf --out track_lidar/est.tum   # A: 42 s
+py -3 -B -m track_visual.run_slam            # B
+py -3 -B -m track_vio.run_experiments --no-log   # C
+
+py -3 -B track_lidar/experiments/collect_table.py   # csv
+py -3 -B -m track_lidar.experiments.make_figures    # figs
+py -3 -B tools/verify/check_a_metrics.py            # check
+  \end{verbatim}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}[plain]
+  \begin{center}
+    \vspace{1.2cm}
+    {\LARGE\bfseries\color{deepblue} 谢谢}\\[6mm]
+    {\large 报告与数据：\code{report/ch5}--\code{ch8}、\code{log/experiments.csv}}\\[2mm]
+    {\large 代码：\code{track\_lidar/}、\code{track\_visual/}、\code{track\_vio/}、\code{platform/}}
+  \end{center}
+\end{frame}
+
+\end{document}

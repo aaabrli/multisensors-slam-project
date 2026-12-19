@@ -14,3 +14,17 @@ data/kitti_00/**
 
 # A 线逐实验轨迹体积大（约 3.4 MB/条）；主线为 est.tum，其余用 rerun_a_all.sh 复现
 track_lidar/est_*.tum
+
+# LaTeX 编译中间产物；只跟踪 slides.tex 与 slides.pdf
+report/slides/_check/
+report/slides/*.aux
+report/slides/*.fdb_latexmk
+report/slides/*.fls
+report/slides/*.log
+report/slides/*.nav
+report/slides/*.out
+report/slides/*.snm
+report/slides/*.toc
+report/slides/*.vrb
+report/slides/*.xdv
+report/slides/*.synctex.gz
