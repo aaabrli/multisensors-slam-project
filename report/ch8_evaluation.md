@@ -190,14 +190,53 @@ seed 1、2 由平台 `generate_sequence` 生成，只有噪声实现不同。
 一条限制：全部结论来自平面仿真（机体恒在 z = 0、路标落在一张水平面上）。真实数据上 B、C 与
 本线都退化为定性，原因见 9.6 与 9.7。
 
+### 第四个口径：把矩阵搬到半仿真序列上
+
+9.7 那条半仿真序列（真实轨迹 + 平台模型传感器）四种事件都生成了出来，融合线可以直接读，于是同一套
+10 组组合在第四个口径上再跑一遍（`log/fusion_matrix_semi_viral.json`）：
+
+| 组合 | 平台三序列 ATE 均值 [m] | 半仿真 ATE [m] |
+|---|---|---|
+| wheel | 1.0719 | 0.1776 |
+| wheel+lidar | 0.0450 | **0.0260** |
+| wheel+camera | 0.1262 | 0.0367 |
+| wheel+lidar+camera | 0.1589 | 0.0487 |
+| imu+lidar | 0.0415 | 67.7924 |
+| imu+camera | 0.1351 | 45.1254 |
+| imu+lidar+camera | 0.1285 | 62.4779 |
+| wheel+imu+lidar | 0.0389 | 58.3462 |
+| wheel+imu+camera | 0.1229 | 22.6475 |
+| wheel+imu+lidar+camera | 0.1228 | 57.9889 |
+
+结论整个反过来：轮速系的四组在半仿真上更好（0.0260–0.0487 m，比平台序列上的 0.0450–1.0719 m 还低），
+而**六个以 IMU 作运动源的组合全部崩到 22.6–67.8 m**，RPE 0.72–1.29，其中 60–93% 的更新被门限拒掉
+（`imu+lidar` 是 646 次接受、8937 次拒绝）。
+
+不是噪声：无噪声的半仿真上 `imu,lidar` 同样是 64.6 m；同一份代码在平台的无噪声序列上是 4.1e-7 m、
+18057 次更新全部接受，实现本身是对的。也不是初速：`--initial-speed` 取 0 或 1 结果完全一样
+（67.7924 对 67.7924）。
+
+原因是平台的 IMU 模型纵向比力恒为零，`platform/slam_platform/sensors.py:152` 是
+`specific = np.array([0.0, v * omega, IMU.g])`。这条半仿真序列上 IMU 报的 `ax` 中位 0.034、
+最大 0.194 m/s²，全部来自 σ = 0.05 的噪声；同期真值 dv/dt 的中位是 0.128、最大 1.767 m/s²，
+横向的 `ay` 则对得上（中位 0.197 对真值 v·ω 的 0.196）。平台自己的轨迹是 1 m/s 匀速，这个简化
+从不暴露；真实来源的轨迹速度在 0–1.74 m/s 之间反复变化，以 IMU 为运动源的预测看不到速度变化，
+误差很快超出预积分协方差，门限开始拒绝修正（第 100 帧 0.11 m、18 次拒绝；300 帧 4.2 m、1175 次；
+600 帧 11.4 m、3296 次），最终只接受 646 次而拒绝 8937 次，滤波器一路飞到 67.8 m。
+
+这一条不只是本线的问题：平台的运动学把「IMU 只测横向比力」写进了数据生成，任何以 IMU 为唯一
+运动源、又碰到变速轨迹的融合都会崩；平台自己的序列因为匀速而恰好躲开了这个坑。
+
 复现：
 
 ```text
 py -3 -B -m track_fusion.experiments.combinations --seeds 0,1,2
+py -3 -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03 --label P1semi \
+    --out log/fusion_matrix_semi_viral.json --markdown log/fusion_matrix_semi_viral.md
 ```
 
 结果同时写 `log/fusion_matrix.json`、`log/fusion_matrix.md`，并按 `P1-<组合>-s<种子>` 追加到
-`log/experiments.csv`。
+`log/experiments.csv`（半仿真口径的行名是 `P1semi-<组合>-s0`）。
 
 ## 8.7 复现与提交物
 

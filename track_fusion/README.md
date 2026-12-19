@@ -82,6 +82,39 @@ seed 0 是三人共用的 `data/loop_seed0`，seed 1、2 由平台的 `generate_
 ATE 0.022446 m、RPE 0.014975 m、地图 0.039 m。本线的 `wheel+lidar` 是另一个实现（没有 A 线的
 两次确认与地标管理），只保证同口径可比。
 
+## 半仿真口径（第四个口径）
+
+第 9 章 9.7 的半仿真序列（真实轨迹 + 平台模型传感器）四种事件都在，融合线直接能读：
+
+```powershell
+.\.venv\Scripts\python.exe -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03 `
+    --label P1semi --out log/fusion_matrix_semi_viral.json --markdown log/fusion_matrix_semi_viral.md
+```
+
+| 组合 | 平台三序列 ATE [m] | 半仿真 ATE [m] |
+|---|---|---|
+| wheel | 1.0719 | 0.1776 |
+| wheel+lidar | 0.0450 | 0.0260 |
+| wheel+camera | 0.1262 | 0.0367 |
+| wheel+lidar+camera | 0.1589 | 0.0487 |
+| imu+lidar | 0.0415 | 67.7924 |
+| imu+camera | 0.1351 | 45.1254 |
+| imu+lidar+camera | 0.1285 | 62.4779 |
+| wheel+imu+lidar | 0.0389 | 58.3462 |
+| wheel+imu+camera | 0.1229 | 22.6475 |
+| wheel+imu+lidar+camera | 0.1228 | 57.9889 |
+
+轮速系的四组在半仿真上更好（0.0260–0.0487 m），而六个以 IMU 作运动源的组合全部崩到 22.6–67.8 m，
+其中 60–93% 的更新被门限拒掉（`imu+lidar` 是 646 次接受、8937 次拒绝）。
+已经排除两种解释：不是噪声（无噪声半仿真上 `imu,lidar` 仍是 64.6 m，
+而同一份代码在平台的无噪声序列上是 4.1e-7 m、18057 次更新全接受），也不是初速（`--initial-speed`
+取 0 或 1 结果完全一样）。
+
+原因是平台的 IMU 模型纵向比力恒为零：`platform/slam_platform/sensors.py:152` 是
+`specific = np.array([0.0, v * omega, IMU.g])`。平台自己的序列是 1 m/s 匀速，这个简化从不暴露；
+半仿真轨迹的速度在 0–1.74 m/s 之间反复变化，IMU 看不到速度变化，误差超出预积分协方差后被门限
+全部拒掉。所以在这套平台数据上，IMU 只能当航向辅助，不能当唯一的运动源。
+
 ## 已知限制
 
 - 相机像素的深度来自地面平面模型（`landmark_z`），掠射角上会放大像素噪声，所以相机把地图

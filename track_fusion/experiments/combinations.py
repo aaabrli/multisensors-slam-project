@@ -4,6 +4,7 @@
 
     py -3 -B -m track_fusion.experiments.combinations --no-log
     py -3 -B -m track_fusion.experiments.combinations --seeds 0,1,2
+    py -3 -B -m track_fusion.experiments.combinations --data data/semi_viral_eee03 --label P1semi
 
 - 组合 = 运动源（轮速 / IMU）× 外部观测（激光 / 相机），共 10 组，含只有轮速的基线。
 - seed=0 用三人共用的 `data/loop_seed0`；seed 1、2 的序列用平台 `generate_sequence`
@@ -56,6 +57,9 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="P1 传感器边际增益矩阵")
     parser.add_argument("--root", default=str(PROJECT / "data"))
     parser.add_argument("--seeds", default="0", help="逗号分隔的种子，例 0,1,2")
+    parser.add_argument("--data", default=None,
+                        help="直接指定一条序列目录（例 data/semi_viral_eee03），此时只有这一个口径")
+    parser.add_argument("--label", default="P1", help="实验表行的前缀，例 P1semi")
     parser.add_argument("--csv", default=str(PROJECT / "log" / "experiments.csv"))
     parser.add_argument("--out", default=str(PROJECT / "log" / "fusion_matrix.json"))
     parser.add_argument("--markdown", default=None, help="另存一份 Markdown 表格")
@@ -151,9 +155,13 @@ def render_margins(rows, seeds) -> str:
 def main(argv=None):
     args = parse_args(argv)
     seeds = [int(item) for item in args.seeds.split(",") if item.strip()]
+    if args.data:
+        # 指定序列时只有一个口径：把它的名字当标签，seed 只用于分组。
+        directories = [(args.label, 0, Path(args.data))]
+    else:
+        directories = [("P1", seed, ensure_sequence(Path(args.root), seed)) for seed in seeds]
     rows = []
-    for seed in seeds:
-        directory = ensure_sequence(Path(args.root), seed)
+    for label, seed, directory in directories:
         for name, sensors in COMBINATIONS:
             row = evaluate_one(directory, sensors, seed=seed, name=name,
                                max_frames=args.max_frames)
@@ -162,7 +170,7 @@ def main(argv=None):
                   f"地图 {row['map_rms_m']:7.4f}  接受 {row['accepted']:6d} / "
                   f"拒绝 {row['rejected']:5d}  {row['elapsed_s']:5.1f} s")
             if not args.no_log:
-                append_experiment(args.csv, name=f"P1-{name}-s{seed}", seed=seed,
+                append_experiment(args.csv, name=f"{label}-{name}-s{seed}", seed=seed,
                                   ate=row["ate_m"], rpe=row["rpe_m"], elapsed_s=row["elapsed_s"],
                                   map_error=row["map_rms_m"], dataset=directory.name,
                                   note=f"融合线边际增益矩阵; sensors={row['sensors']}; "
@@ -174,7 +182,8 @@ def main(argv=None):
     print()
     print(render_margins(rows, seeds))
 
-    payload = {"seeds": seeds, "rows": rows,
+    payload = {"label": directories[0][0], "sequences": [item[2].name for item in directories],
+               "seeds": seeds, "rows": rows,
                "margins": [item for seed in seeds for item in margins(rows, seed)]}
     Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n写出 {args.out}")
