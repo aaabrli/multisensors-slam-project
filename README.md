@@ -12,6 +12,8 @@
 
 ## E8 路标位置与建图实验
 
+[实验报告、地图和 40 次运行结果](report/e8_landmarks/README.md)
+
 在根目录执行 `python app_gui.py --data data/semi_viral_eee03` 可看到完整轨迹范围和带编号的路标。原双圈的边界保持不变。
 
 用以下命令复现实验和两张对照图。默认输出到 `report/e8_landmarks/`。先运行第一条命令生成 CSV，再运行第二条绘图。可用 `--seeds 1` 快速检查一组噪声，或给两条命令加同一个 `--out` 目录以保留原结果。绘图需安装微软雅黑或 Noto Sans CJK SC 等中文字体。
