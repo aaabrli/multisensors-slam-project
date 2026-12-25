@@ -29,18 +29,26 @@ def grid(ax):
     ax.tick_params(length=0, pad=6)
 
 
-def figure_map(root):
-    traj, pts, tracks = (data(root, s) for s in ("trajectory", "landmarks_8m", "tracks"))
+def figure_map(root, loop=False):
+    stems = ("loop_trajectory", "loop_base_xy", "loop_tracks") if loop else ("trajectory", "landmarks_8m", "tracks")
+    traj, pts, tracks = (data(root, s) for s in stems)
     fig, axes = plt.subplots(1, 2, figsize=(13, 7.9))
     fig.subplots_adjust(left=.07, right=.97, bottom=.13, top=.79, wspace=.16)
-    fig.text(.065, .929, "E8   /   路标位置与单目视觉建图", size=21, weight="bold")
-    fig.text(.066, .873, "NTU VIRAL  eee_03  水平轨迹    ·    平台模拟相机    ·    原始网格间距 8 m    ·    噪声种子 0", color=GREY, size=12)
+    name = "规则双圈" if loop else "E8"
+    caption = ("圆角矩形轨迹    ·    内部 16 个网格点与外围 8 个路标    ·    噪声种子 0" if loop else
+               "NTU VIRAL  eee_03  水平轨迹    ·    平台模拟相机    ·    原始网格间距 8 m    ·    噪声种子 0")
+    fig.text(.065, .929, name + "   /   路标位置与单目视觉建图", size=21, weight="bold")
+    fig.text(.066, .873, caption, color=GREY, size=12)
     for i, ax in enumerate(axes):
         grid(ax)
         ax.set_aspect("equal")
-        ax.set(xlim=(-26, 14), ylim=(-16, 24), xlabel="x  (m)", ylabel="y  (m)")
-        ax.set_xticks(np.arange(-24, 13, 6))
-        ax.set_yticks(np.arange(-12, 23, 6))
+        ax.set(xlabel="x  (m)", ylabel="y  (m)")
+        if loop:
+            ax.set(xlim=(-3, 51), ylim=(-3, 51))
+        else:
+            ax.set(xlim=(-26, 14), ylim=(-16, 24))
+            ax.set_xticks(np.arange(-24, 13, 6))
+            ax.set_yticks(np.arange(-12, 23, 6))
         ax.plot(traj["gt_x"], traj["gt_y"], color=INK if not i else GREY,
                 lw=1.8, label="参考轨迹", zorder=2)
         if i:
@@ -60,7 +68,7 @@ def figure_map(root):
         ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.01), ncol=4, frameon=False,
                   columnspacing=1.0, handlelength=1.5, handletextpad=.4, fontsize=10)
     fig.text(.068, .028, f"左图编号与数据集一致。右图保留全部 {len(tracks)} 个估计点，同一路标在跟踪中断后可产生多个点。两图采用相同坐标系和比例。", color=GREY, size=11)
-    fig.savefig(root / "map.png", dpi=170)
+    fig.savefig(root / ("loop_map.png" if loop else "map.png"), dpi=170)
     plt.close(fig)
 
 

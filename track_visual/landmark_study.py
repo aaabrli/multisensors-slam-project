@@ -83,22 +83,23 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def run(job):
-    spacing, seed, out = job
-    seq = load_sequence(DATA)
+def prepare(seq):
     cam = CameraModel.from_meta(seq.meta)
-    assert seq.gt_map.shape == (15, 2) and seq.meta["t0"] == 0 and cam.rate_hz == 10
+    assert seq.meta["t0"] == 0 and cam.rate_hz == 10
     # 与 group_camera_frames 的 tick / rate_hz 完全相同，时间窗边界依赖浮点比较。
     ts = np.arange(1, int(seq.gt_times[-1] * cam.rate_hz) + 1) / cam.rate_hz
     idx = np.rint(ts / (seq.gt_times[1] - seq.gt_times[0])).astype(int)
     np.testing.assert_allclose(seq.gt_times[idx], ts)
     poses = seq.gt_poses[idx]
-    truth = layout(seq.gt_map, spacing)
     original = projections(poses, seq.gt_map)
+    return cam, ts, idx, original
+
+
+def evaluate_layout(seq, prepared, truth, px, seed):
+    cam, ts, idx, original = prepared
     noise = noise_field(np.isfinite(original[:, :, 0]), seed, cam.sigma_px)
-    px = original if spacing == 8 else projections(poses, truth)
     frames, labels = frames_for(px + noise, ts)
-    if spacing == 8 and seed == 0:
+    if np.array_equal(truth, seq.gt_map) and seed == 0:
         raw = [(t, z) for t, sensor, z in seq.events if sensor == "cam_px"]
         np.testing.assert_allclose([t for t, _ in raw], np.repeat(ts, [len(f.pixels) for f in frames]))
         measured = np.asarray([z for _, z in raw])
@@ -116,6 +117,21 @@ def run(job):
     metrics, rows, rms = score_map(points, od.tracks, labels, truth)
     visible = np.isfinite(px[:, :, 0])
     n = visible.sum(axis=1)
+    metrics.update(ate_m=ate, rpe_m=rpe, loops=len(edges), observations=len(labels), frames=len(ts),
+                   mean_visible=n.mean(), empty=int((n == 0).sum()), fewer_than_2=int((n < 2).sum()),
+                   mean_shared=(visible[1:] & visible[:-1]).sum(axis=1).mean())
+    return metrics, rows, rms, od, full
+
+
+def run(job):
+    spacing, seed, out = job
+    seq = load_sequence(DATA)
+    prepared = prepare(seq)
+    _, _, idx, original = prepared
+    truth = layout(seq.gt_map, spacing)
+    px = original if spacing == 8 else projections(seq.gt_poses[idx], truth)
+    metrics, rows, rms, od, full = evaluate_layout(seq, prepared, truth, px, seed)
+    visible = np.isfinite(px[:, :, 0])
     if seed == 0:
         write_csv(out / f"landmarks_{spacing}m.csv", [
             dict(id=j, x=x, y=y, frames=visible[:, j].sum(), rms_m=rms[j])
@@ -125,10 +141,7 @@ def run(job):
             write_csv(out / "trajectory.csv", [
                 dict(t=t, gt_x=p[0], gt_y=p[1], x=q[0], y=q[1])
                 for t, p, q in zip(od.times, seq.gt_poses[np.r_[0, idx]], full, strict=True)])
-    return dict(spacing_m=spacing, seed=seed, **metrics, ate_m=ate, rpe_m=rpe,
-                loops=len(edges), observations=len(labels), frames=len(ts),
-                mean_visible=n.mean(), empty=int((n == 0).sum()), fewer_than_2=int((n < 2).sum()),
-                mean_shared=(visible[1:] & visible[:-1]).sum(axis=1).mean())
+    return dict(spacing_m=spacing, seed=seed, **metrics)
 
 
 def main():

@@ -10,7 +10,13 @@
   <img src="data/demo_gui_window.webp" alt="GUI 预览" width="720">
 </p>
 
-## E8 路标位置与建图实验
+## 路标布局与建图精度
+
+[双圈和 E8 的八种布局对照报告](report/layout_study/README.md) · [160 次运行的分组汇总](report/layout_study/metrics.csv) · [可见性时序图](report/layout_study/visibility.png)
+
+双圈固定 24 个路标，E8 固定 15 个路标。每种布局重复 10 次。报告列出原始坐标、地图误差与轨迹误差，并提供复现实验的命令。
+
+### E8 网格间距实验
 
 [实验报告、地图和 40 次运行结果](report/e8_landmarks/README.md)
 
