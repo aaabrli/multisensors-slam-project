@@ -10,6 +10,28 @@
   <img src="data/demo_gui_window.webp" alt="GUI 预览" width="720">
 </p>
 
+## 路标布局与建图精度
+
+[双圈和 E8 的八种布局对照报告](report/layout_study/README.md) · [160 次运行的分组汇总](report/layout_study/metrics.csv) · [可见性时序图](report/layout_study/visibility.png)
+
+双圈固定 24 个路标，E8 固定 15 个路标。每种布局重复 10 次。报告列出原始坐标、地图误差与轨迹误差，并提供复现实验的命令。
+
+### E8 网格间距实验
+
+[实验报告、地图和 40 次运行结果](report/e8_landmarks/README.md)
+
+在根目录执行 `python app_gui.py --data data/semi_viral_eee03` 可看到完整轨迹范围和带编号的路标。原双圈的边界保持不变。
+
+用以下命令复现实验和两张对照图。默认输出到 `report/e8_landmarks/`。先运行第一条命令生成 CSV，再运行第二条绘图。可用 `--seeds 1` 快速检查一组噪声，或给两条命令加同一个 `--out` 目录以保留原结果。绘图需安装微软雅黑或 Noto Sans CJK SC 等中文字体。
+
+```powershell
+python -m track_visual.landmark_study --seeds 10
+python -m track_visual.plot_landmarks
+python -m unittest track_visual.test_landmark_study
+```
+
+实验固定 E8 路线及路标数量，改变网格间距，分别测量 B 线的路标位置误差与轨迹误差。地图按参考路标等权计分，关联标签只供事后评估。
+
 ## 分工
 
 | 角色 | 目录 | 传感器 | 主线 | 扩展 |

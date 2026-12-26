@@ -5,6 +5,7 @@
     py -3 app_gui.py
     py -3 app_gui.py --selftest
     py -3 app_gui.py --data data/loop_seed0
+    py -3 app_gui.py --data data/semi_viral_eee03
 
 只依赖 numpy、matplotlib；Tkinter 是标准库。不改平台接口。
 """
@@ -59,6 +60,19 @@ def index_events(events, associations, times):
     return buckets
 
 
+def map_bounds(poses, landmarks, est_poses, rectangular):
+    """一次计算整段的边界，播放时保持视野不变。"""
+    arrays = [poses[:, :2], landmarks[:, :2]]
+    if est_poses is not None:
+        arrays.append(est_poses[:, :2])
+    if rectangular:
+        arrays.append([[0, 0], [WORLD_SIZE, WORLD_SIZE]])
+    xy = np.vstack(arrays)
+    low, high = xy.min(axis=0), xy.max(axis=0)
+    pad = 1.0 if rectangular else max(2.0, 0.10 * max(high - low))
+    return (low - pad, high + pad)
+
+
 def load_view(seed: int = 0, noise: bool = True, data_dir: Path | None = None):
     """返回可视化需要的数据字典。"""
     assoc = None
@@ -89,7 +103,10 @@ def load_view(seed: int = 0, noise: bool = True, data_dir: Path | None = None):
     counts = {name: 0 for name in SENSOR_LABEL}
     for _t, name, _z in events:
         counts[name] = counts.get(name, 0) + 1
+    rectangular = meta.get("dataset") == "rounded_rect_2loops"
     return {
+        "bounds": map_bounds(gt_poses, gt_map, est_poses, rectangular),
+        "rectangular": rectangular,
         "times": times,
         "poses": gt_poses,
         "map": gt_map,
@@ -209,7 +226,7 @@ def make_app(initial_data: Path | None = None):
             frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
             self.fig = Figure(figsize=(11.5, 6.8), dpi=100)
             gs = self.fig.add_gridspec(
-                1, 2, width_ratios=[2.2, 1.0], wspace=0.22, left=0.06, right=0.97, top=0.92, bottom=0.08
+                1, 2, width_ratios=[2.2, 1.0], wspace=0.22, left=0.06, right=0.97, top=0.84, bottom=0.08
             )
             self.ax_map = self.fig.add_subplot(gs[0, 0])
             self.ax_cam = self.fig.add_subplot(gs[0, 1])
@@ -289,23 +306,26 @@ def make_app(initial_data: Path | None = None):
             bucket = view["buckets"][k]
 
             ax = self.ax_map
-            ax.plot(
-                [0, WORLD_SIZE, WORLD_SIZE, 0, 0],
-                [0, 0, WORLD_SIZE, WORLD_SIZE, 0],
-                color="0.55",
-                lw=1.2,
-            )
+            if view["rectangular"]:
+                ax.plot(
+                    [0, WORLD_SIZE, WORLD_SIZE, 0, 0],
+                    [0, 0, WORLD_SIZE, WORLD_SIZE, 0],
+                    color="0.55",
+                    lw=1.2,
+                )
             ax.scatter(
                 landmarks[:, 0],
                 landmarks[:, 1],
                 c="#c9a227",
-                s=36,
+                s=85,
                 marker="*",
                 zorder=3,
-                label="路标",
+                label=f"路标真值 × {len(landmarks)}",
             )
             for i, (x, y) in enumerate(landmarks):
-                ax.text(x + 0.4, y + 0.4, str(i), fontsize=7, color="0.35")
+                ax.annotate(str(i), (x, y), xytext=(4, 4), textcoords="offset points",
+                            fontsize=8, color="#744600", zorder=6,
+                            bbox=dict(facecolor="white", alpha=0.8, edgecolor="none", pad=0.5))
 
             ax.plot(poses[: k + 1, 0], poses[: k + 1, 1], color="0.2", lw=2.0, label="真值轨迹")
             ax.plot(poses[0, 0], poses[0, 1], "ks", ms=7, label="起点")
@@ -362,14 +382,16 @@ def make_app(initial_data: Path | None = None):
                     )
                     cam_hits.append((z, aid))
 
-            ax.set_xlim(-1, WORLD_SIZE + 1)
-            ax.set_ylim(-1, WORLD_SIZE + 1)
+            low, high = view["bounds"]
+            ax.set_xlim(low[0], high[0])
+            ax.set_ylim(low[1], high[1])
             ax.set_aspect("equal")
             ax.grid(alpha=0.25)
             ax.set_xlabel("x (m)")
             ax.set_ylabel("y (m)")
             ax.set_title(f"t = {t:.2f} s")
-            ax.legend(loc="upper right", fontsize=8, framealpha=0.9)
+            ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.06), ncol=4,
+                      fontsize=8, columnspacing=1.0, frameon=False)
 
             cam_ax = self.ax_cam
             meta_cam = view["meta"]["camera"]
